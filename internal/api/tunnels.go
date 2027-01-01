@@ -86,6 +86,68 @@ func wattunBaseNeedsForeignFirst(trans string) bool {
 	return !rev
 }
 
+func tunnelNeedsForeignFirst(t *db.Tunnel) bool {
+	if t == nil {
+		return false
+	}
+	eng := strings.ToLower(strings.TrimSpace(t.Engine))
+	return eng == "gost" || eng == "paqet" ||
+		(eng == "mpulse" && mpulseIsDirect(t)) ||
+		(eng == "wattun" && !wattunIsReverse(t)) ||
+		(eng == "backpack" && backpackBaseNeedsForeignFirst(t.Transport)) ||
+		(eng == "eztunnel" && eztunnelBaseNeedsForeignFirst(t.Transport))
+}
+
+func tunnelNeedsIranFirst(t *db.Tunnel) bool {
+	if t == nil {
+		return false
+	}
+	eng := strings.ToLower(strings.TrimSpace(t.Engine))
+	return eng == "rathole" || eng == "backhaul" ||
+		(eng == "mpulse" && !mpulseIsDirect(t)) ||
+		(eng == "wattun" && wattunIsReverse(t)) ||
+		(eng == "backpack" && !backpackIsDirect(t)) ||
+		(eng == "eztunnel" && !eztunnelIsDirect(t))
+}
+
+func tunnelBaseNeedsForeignFirst(eng, trans string) bool {
+	e := strings.ToLower(strings.TrimSpace(eng))
+	return e == "gost" ||
+		(e == "mpulse" && mpulseBaseNeedsForeignFirst(trans)) ||
+		(e == "wattun" && wattunBaseNeedsForeignFirst(trans)) ||
+		(e == "backpack" && backpackBaseNeedsForeignFirst(trans)) ||
+		(e == "eztunnel" && eztunnelBaseNeedsForeignFirst(trans))
+}
+
+func tunnelBaseNeedsIranFirst(eng, trans string) bool {
+	e := strings.ToLower(strings.TrimSpace(eng))
+	return (e == "mpulse" && !mpulseIsKernelTransport(trans) && !mpulseBaseNeedsForeignFirst(trans)) ||
+		(e == "wattun" && !wattunBaseNeedsForeignFirst(trans)) ||
+		(e == "backpack" && !normalizeBackPackTransport(trans).Direct) ||
+		(e == "eztunnel" && !normalizeEZTunnelTransport(trans).Direct)
+}
+
+func tunnelHasIranControlPort(eng, trans string) bool {
+	switch strings.ToLower(strings.TrimSpace(eng)) {
+	case "backhaul", "rathole", "paqet", "gost", "vxlan":
+		return true
+	case "mpulse":
+		return strings.TrimSpace(trans) == "" || mpulseHasIranControlPort(trans)
+	case "wattun":
+		if strings.TrimSpace(trans) == "" {
+			return true
+		}
+		c, _, _, _ := normalizeWattunTransport(trans)
+		return !wattunIsBareIPCarrier(c)
+	case "backpack":
+		return strings.TrimSpace(trans) == "" || backpackHasIranControlPort(trans)
+	case "eztunnel":
+		return strings.TrimSpace(trans) == "" || eztunnelHasIranControlPort(trans)
+	default:
+		return false
+	}
+}
+
 func randTunnelToken() string {
 	b := make([]byte, 12)
 	_, _ = rand.Read(b)
@@ -679,23 +741,77 @@ mc_read_bytes() {
     return 0
   fi
 
-  # Priority 5: MPulse / WatTunnel native /stats telemetry (only if non-zero)
-  if [[ "$tid_num" =~ ^[0-9]+$ ]] && command -v curl >/dev/null 2>&1; then
-    local _sp=0
-    if [ -f "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.mpulse.json" ]; then
-      _sp=$((17000 + (tid_num % 1000)))
-    elif [ -f "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.yml" ]; then
-      _sp=$((19000 + (tid_num % 1000)))
-    fi
-    if [ "$_sp" -gt 0 ] && mc_port_listening "$_sp"; then
-      local _sraw _srx _stx
-      _sraw=$(curl -fsS --max-time 1.5 "http://127.0.0.1:${_sp}/stats" 2>/dev/null || true)
-      if [ -n "$_sraw" ]; then
-        _srx=$(printf '%s' "$_sraw" | sed -nE 's/.*"bytes_in_total"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p')
-        _stx=$(printf '%s' "$_sraw" | sed -nE 's/.*"bytes_out_total"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p')
-        if [[ "$_srx" =~ ^[0-9]+$ ]] && [[ "$_stx" =~ ^[0-9]+$ ]] && ( [ "$_srx" != "0" ] || [ "$_stx" != "0" ] ); then
-          printf '%s %s stats\n' "$_srx" "$_stx"
+  # Priority 5: MPulse / WatTunnel / BackPack / EZTunnel native telemetry (only if non-zero)
+  if [[ "$tid_num" =~ ^[0-9]+$ ]]; then
+    if [ -f "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.bp.toml" ]; then
+      local _bpraw="" _brx="" _btx=""
+      if [ -S "/run/backpack/mcontrol-tun-${tid_num}.bp.sock" ] && command -v python3 >/dev/null 2>&1; then
+        _bpraw=$(python3 -c 'import socket,json,sys
+try:
+  s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); s.settimeout(1.2)
+  s.connect(sys.argv[1]); s.sendall(b"{\"op\":\"status\"}\n")
+  d=b""
+  while not d.endswith(b"\n"):
+    c=s.recv(4096)
+    if not c: break
+    d+=c
+  s.close()
+  j=json.loads(d.decode("utf-8","ignore"))
+  b=j.get("body") or {}
+  print(int(b.get("bytesIn",0)), int(b.get("bytesOut",0)))
+except Exception: pass' "/run/backpack/mcontrol-tun-${tid_num}.bp.sock" 2>/dev/null || true)
+      fi
+      if [ -n "$_bpraw" ]; then
+        read -r _brx _btx <<< "$_bpraw"
+      elif [ -r "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.bp.metrics.json" ]; then
+        local _mraw
+        _mraw=$(cat "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.bp.metrics.json" 2>/dev/null || true)
+        _brx=$(printf '%s' "$_mraw" | sed -nE 's/.*"bytes_in"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p')
+        _btx=$(printf '%s' "$_mraw" | sed -nE 's/.*"bytes_out"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p')
+      fi
+      if [[ "$_brx" =~ ^[0-9]+$ ]] && [[ "$_btx" =~ ^[0-9]+$ ]] && ( [ "$_brx" != "0" ] || [ "$_btx" != "0" ] ); then
+        printf '%s %s stats\n' "$_brx" "$_btx"
+        return 0
+      fi
+    elif [ -S "/run/mcontrol-ez-${tid_num}.sock" ] && command -v python3 >/dev/null 2>&1; then
+      local _ezraw="" _erx="" _etx=""
+      _ezraw=$(python3 -c 'import socket,json,sys
+try:
+  s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); s.settimeout(1.2)
+  s.connect(sys.argv[1]); s.sendall(b"{\"cmd\":\"status\"}\n")
+  d=b""
+  while not d.endswith(b"\n"):
+    c=s.recv(4096)
+    if not c: break
+    d+=c
+  s.close()
+  j=json.loads(d.decode("utf-8","ignore"))
+  print(int(j.get("bytes_from_peer",0)), int(j.get("bytes_to_peer",0)))
+except Exception: pass' "/run/mcontrol-ez-${tid_num}.sock" 2>/dev/null || true)
+      if [ -n "$_ezraw" ]; then
+        read -r _erx _etx <<< "$_ezraw"
+        if [[ "$_erx" =~ ^[0-9]+$ ]] && [[ "$_etx" =~ ^[0-9]+$ ]] && ( [ "$_erx" != "0" ] || [ "$_etx" != "0" ] ); then
+          printf '%s %s stats\n' "$_erx" "$_etx"
           return 0
+        fi
+      fi
+    elif command -v curl >/dev/null 2>&1; then
+      local _sp=0
+      if [ -f "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.mpulse.json" ]; then
+        _sp=$((17000 + (tid_num % 1000)))
+      elif [ -f "/etc/mcontrol/tunnels/mcontrol-tun-${tid_num}.yml" ]; then
+        _sp=$((19000 + (tid_num % 1000)))
+      fi
+      if [ "$_sp" -gt 0 ] && mc_port_listening "$_sp"; then
+        local _sraw _srx _stx
+        _sraw=$(curl -fsS --max-time 1.5 "http://127.0.0.1:${_sp}/stats" 2>/dev/null || true)
+        if [ -n "$_sraw" ]; then
+          _srx=$(printf '%s' "$_sraw" | sed -nE 's/.*"bytes_in_total"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p')
+          _stx=$(printf '%s' "$_sraw" | sed -nE 's/.*"bytes_out_total"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p')
+          if [[ "$_srx" =~ ^[0-9]+$ ]] && [[ "$_stx" =~ ^[0-9]+$ ]] && ( [ "$_srx" != "0" ] || [ "$_stx" != "0" ] ); then
+            printf '%s %s stats\n' "$_srx" "$_stx"
+            return 0
+          fi
         fi
       fi
     fi
@@ -770,6 +886,75 @@ mc_bh_health() {
   rtt=$(printf '%s' "$raw" | sed -nE 's/.*"rtt_ms":([0-9]+(\.[0-9]+)?).*/\1/p')
   if [ "$rtt" = "0" ] || [ "$rtt" = "0.0" ]; then rtt=""; fi
   printf '%s|%s\n' "$conn" "$rtt"
+}
+mc_bp_health() {
+  local tid="$1" sock="" mfile="" raw="" conn=""
+  [ -z "$tid" ] && return 0
+  sock="/run/backpack/mcontrol-tun-${tid}.bp.sock"
+  mfile="/etc/mcontrol/tunnels/mcontrol-tun-${tid}.bp.metrics.json"
+  if [ -S "$sock" ]; then
+    if command -v python3 >/dev/null 2>&1; then
+      conn=$(python3 -c 'import socket,json,sys
+try:
+  s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); s.settimeout(1.5)
+  s.connect(sys.argv[1]); s.sendall(b"{\"op\":\"status\"}\n")
+  d=b""
+  while not d.endswith(b"\n"):
+    c=s.recv(4096)
+    if not c: break
+    d+=c
+  s.close()
+  j=json.loads(d.decode("utf-8","ignore"))
+  b=j.get("body") or {}
+  if "connected" in b: print("1" if b["connected"] else "0")
+except Exception: pass' "$sock" 2>/dev/null || true)
+    elif command -v socat >/dev/null 2>&1; then
+      raw=$(printf '{"op":"status"}\n' | timeout 1.5 socat - UNIX-CONNECT:"$sock" 2>/dev/null || true)
+      if printf '%s' "$raw" | grep -q '"connected":true'; then conn=1
+      elif printf '%s' "$raw" | grep -q '"connected":false'; then conn=0
+      fi
+    fi
+  fi
+  if [ -z "$conn" ] && [ -r "$mfile" ]; then
+    raw=$(cat "$mfile" 2>/dev/null || true)
+    if printf '%s' "$raw" | grep -q '"connected":[[:space:]]*true'; then conn=1
+    elif printf '%s' "$raw" | grep -q '"connected":[[:space:]]*false'; then conn=0
+    fi
+  fi
+  printf '%s|\n' "$conn"
+}
+mc_ez_health() {
+  local tid="$1" sock="" raw=""
+  [ -z "$tid" ] && return 0
+  sock="/run/mcontrol-ez-${tid}.sock"
+  [ ! -S "$sock" ] && return 0
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import socket,json,sys
+try:
+  s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); s.settimeout(1.5)
+  s.connect(sys.argv[1]); s.sendall(b"{\"cmd\":\"status\"}\n")
+  d=b""
+  while not d.endswith(b"\n"):
+    c=s.recv(4096)
+    if not c: break
+    d+=c
+  s.close()
+  j=json.loads(d.decode("utf-8","ignore"))
+  if not j.get("ok"): sys.exit(0)
+  sess=int(j.get("sessions",0))
+  conn="1" if sess > 0 else "0"
+  rtts=sorted([float(x) for x in (j.get("rtt_ms") or []) if isinstance(x,(int,float)) and 0.05 < x < 5000])
+  rtt="{:.1f}".format(rtts[len(rtts)//2]) if rtts else ""
+  print("{}|{}".format(conn, rtt))
+except Exception: pass' "$sock" 2>/dev/null || true
+  elif command -v socat >/dev/null 2>&1; then
+    raw=$(printf '{"cmd":"status"}\n' | timeout 1.5 socat - UNIX-CONNECT:"$sock" 2>/dev/null || true)
+    local sc=""
+    sc=$(printf '%s' "$raw" | sed -nE 's/.*"sessions"[[:space:]]*:[[:space:]]*([0-9]+).*/\1/p')
+    if [[ "$sc" =~ ^[0-9]+$ ]]; then
+      if [ "$sc" -gt 0 ]; then printf '1|\n'; else printf '0|\n'; fi
+    fi
+  fi
 }
 mc_check_conn() {
   local st="$1" eng="$2" tr="$3" dev="$4" port="$5" tgt="$6" rhost="$7" ms="$8" drx="$9" dtx="${10}" est_in="${11:-0}" rh_alive="${12:-0}" exp_ports="${13:-0}" rh_miss="${14:-0}" rh_cw="${15:-0}" bh_conn="${16:-}"
@@ -846,6 +1031,56 @@ mc_check_conn() {
       return
     fi
     echo "0|0|wattun unreachable"
+    return
+  fi
+  # BackPack v2.2+: verify forwarded listeners + live control socket / metrics snapshot or tunnel NIC ping
+  if [ "$eng" = "backpack" ]; then
+    if [ "${rh_miss:-0}" -gt 0 ] 2>/dev/null; then
+      echo "0|${rh_alive:-0}|backpack port missing (${rh_miss})"
+      return
+    fi
+    if [ "$bh_conn" = "1" ]; then
+      echo "1|1|backpack live session"
+      return
+    fi
+    if [ "$bh_conn" = "0" ]; then
+      echo "0|0|backpack disconnected"
+      return
+    fi
+    if [ "${est_in:-0}" -gt 0 ] 2>/dev/null || [ "${rh_alive:-0}" -gt 0 ] 2>/dev/null || [ "${drx:-0}" -gt 0 ] 2>/dev/null; then
+      echo "1|1|backpack active"
+      return
+    fi
+    if [ -n "$ms" ] && [ "$ms" != "N/A" ]; then
+      echo "1|1|backpack reachable"
+      return
+    fi
+    echo "0|0|backpack unreachable"
+    return
+  fi
+  # EZTunnel v0.18+: verify forwarded listeners + live EZTunnel control socket sessions/RTT
+  if [ "$eng" = "eztunnel" ]; then
+    if [ "${rh_miss:-0}" -gt 0 ] 2>/dev/null; then
+      echo "0|${rh_alive:-0}|eztunnel port missing (${rh_miss})"
+      return
+    fi
+    if [ "$bh_conn" = "1" ]; then
+      echo "1|1|eztunnel live session"
+      return
+    fi
+    if [ "$bh_conn" = "0" ]; then
+      echo "0|0|eztunnel disconnected"
+      return
+    fi
+    if [ "${est_in:-0}" -gt 0 ] 2>/dev/null || [ "${rh_alive:-0}" -gt 0 ] 2>/dev/null || [ "${drx:-0}" -gt 0 ] 2>/dev/null; then
+      echo "1|1|eztunnel active"
+      return
+    fi
+    if [ -n "$ms" ] && [ "$ms" != "N/A" ]; then
+      echo "1|1|eztunnel reachable"
+      return
+    fi
+    echo "0|0|eztunnel unreachable"
     return
   fi
   # Direct encrypted tunnel (GOST v3 — Iran -> Foreign): verify listeners, CLOSE_WAIT leak count, active/idle sockets, traffic, or Foreign listener reachability
@@ -1051,6 +1286,8 @@ mc_check_conn() {
 			remotePub      string
 			isKernel       bool
 			isMPulseKernel bool
+			isBPIface      bool
+			isEZTun        bool
 			baseTr         string
 			ipMode         string
 			tcPref         int
@@ -1080,7 +1317,9 @@ mc_check_conn() {
 			}
 			isKernel := t.Engine == "gre" || t.Engine == "ip6gre" || t.Engine == "ipip" || t.Engine == "vxlan"
 			isMPK := t.Engine == "mpulse" && normalizeMPulseTransport(baseTr).Kernel
-			if !isKernel && !isMPK && remotePub != "" {
+			isBPIface := t.Engine == "backpack" && normalizeBackPackTransport(baseTr).HasIface
+			isEZTun := t.Engine == "eztunnel" && normalizeEZTunnelTransport(baseTr).IsTun
+			if !isKernel && !isMPK && !isBPIface && !isEZTun && remotePub != "" {
 				peerCnt[strings.ToLower(remotePub)]++
 			}
 			var exOpts backhaulExtraOpts
@@ -1106,6 +1345,24 @@ mc_check_conn() {
 					tcIsSrv = "0"
 				}
 				tcProto = "both"
+			case "backpack":
+				bpS := normalizeBackPackTransport(baseTr)
+				if bpS.Direct {
+					tcIsSrv = "0"
+				}
+				if bpS.UDPBased {
+					tcProto = "udp"
+				} else {
+					tcProto = "both"
+				}
+			case "eztunnel":
+				ezS := normalizeEZTunnelTransport(baseTr)
+				if ezS.Direct && !ezS.Raw {
+					tcIsSrv = "0"
+				}
+				if ezS.UDPBased || ezS.GameMode {
+					tcProto = "both"
+				}
 			case "wattun":
 				wtC, wtRev, _, _ := normalizeWattunTransport(baseTr)
 				if exOpts.WatReverse {
@@ -1130,7 +1387,7 @@ mc_check_conn() {
 			}
 			metas[i] = tunPeerMeta{
 				remoteV4: remoteV4, remoteV6: remoteV6, remotePub: remotePub,
-				isKernel: isKernel, isMPulseKernel: isMPK, baseTr: baseTr, ipMode: ipMode,
+				isKernel: isKernel, isMPulseKernel: isMPK, isBPIface: isBPIface, isEZTun: isEZTun, baseTr: baseTr, ipMode: ipMode,
 				tcPref: 20000 + int(t.ID%40000), tcProto: tcProto, tcIsSrv: tcIsSrv, tcHopRange: tcHop,
 			}
 		}
@@ -1141,7 +1398,7 @@ mc_check_conn() {
 		// Ensure per-tunnel physical NIC tc filters serially BEFORE launching parallel subshells
 		for i, t := range group {
 			m := &metas[i]
-			if m.isKernel || m.isMPulseKernel || m.remotePub == "" {
+			if m.isKernel || m.isMPulseKernel || m.isBPIface || m.isEZTun || m.remotePub == "" {
 				continue
 			}
 			if peerCnt[strings.ToLower(m.remotePub)] <= 1 {
@@ -1165,6 +1422,8 @@ mc_check_conn() {
 			m := metas[i]
 			isKernel := m.isKernel
 			isMPK := m.isMPulseKernel
+			isBPIface := m.isBPIface
+			isEZTun := m.isEZTun
 			baseTr, ipMode := m.baseTr, m.ipMode
 			remoteV4, remoteV6, remotePub := m.remoteV4, m.remoteV6, m.remotePub
 			target := remotePub
@@ -1179,6 +1438,13 @@ mc_check_conn() {
 				target = sub + ".2"
 			} else if isMPK {
 				iface = mpulseIfaceName(t.Token, t.ID, baseTr)
+			} else if isBPIface {
+				bpSpec := normalizeBackPackTransport(baseTr)
+				iface = backpackIfaceName(t.ID, baseTr)
+				_, target = backpackTunnelIPs(t.ID, bpSpec.Mode)
+			} else if isEZTun {
+				iface = eztunnelIfaceName(t.ID, baseTr)
+				_, target = eztunnelTunIPs(t.ID)
 			}
 			if target == "" && remoteV4 == "" && remoteV6 == "" {
 				continue
@@ -1190,7 +1456,7 @@ mc_check_conn() {
 			bArg3 := strconv.Itoa(t.TunnelPort)
 			bArg4 := remotePub
 			tcPrefArg := m.tcPref
-			if isKernel || isMPK {
+			if isKernel || isMPK || isBPIface || isEZTun {
 				bMode = "iface"
 				bKey = iface
 				bArg3 = tag
@@ -1203,7 +1469,10 @@ mc_check_conn() {
 			}
 
 			trLow := strings.ToLower(baseTr)
-			isUDPLike := t.Engine == "paqet" || strings.Contains(trLow, "udp") || strings.Contains(trLow, "quic") || strings.Contains(trLow, "kcp") || (t.Engine == "mpulse" && normalizeMPulseTransport(baseTr).UDPBased)
+			isUDPLike := t.Engine == "paqet" || strings.Contains(trLow, "udp") || strings.Contains(trLow, "quic") || strings.Contains(trLow, "kcp") ||
+				(t.Engine == "mpulse" && normalizeMPulseTransport(baseTr).UDPBased) ||
+				(t.Engine == "backpack" && backpackIsUDPBased(baseTr)) ||
+				(t.Engine == "eztunnel" && eztunnelIsUDPBased(baseTr))
 			fbFlag := "-4"
 			fbTarget := remoteV4
 			if (ipMode == "v6" || ipMode == "6to6") && remoteV6 != "" {
@@ -1280,6 +1549,65 @@ mc_check_conn() {
   if [ "$ST" = "active" ] && [ -z "$MS" ] && [ -n %s ]; then
     MS=$(mc_ping_avg %s "" %s 1)
   fi`, wtMP, pCheck, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
+			} else if t.Engine == "backpack" {
+				bpSpec := normalizeBackPackTransport(baseTr)
+				if bpSpec.HasIface {
+					probeBlock = fmt.Sprintf(`EST_CNT=0; MS=""; RH_MISS=0
+  if [ "$ST" = "active" ]; then
+    IFS='|' read -r BH_CONN BH_RTT < <(mc_bp_health %d)
+    if [ -n %s ] && [ -d "/sys/class/net/%s" ]; then
+      MS=$(mc_ping_avg -4 %s %s 1)
+      [ -z "$MS" ] && MS=$(mc_ping_avg -4 "" %s 1)
+    fi
+    if [ -n "$MS" ] && [ "$BH_CONN" != "1" ]; then BH_CONN="1"; fi
+    if [ -z "$MS" ] && [ "$BH_CONN" = "1" ] && [ -n %s ]; then
+      MS=$(mc_ping_avg %s "" %s 1)
+    fi
+  fi`, t.ID, sshclient.ShQuote(iface), iface, sshclient.ShQuote(iface), sshclient.ShQuote(target), sshclient.ShQuote(target), sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
+				} else {
+					_, pCheck := joinNormalizedPorts(t.Ports)
+					probeBlock = fmt.Sprintf(`EST_CNT=0; MS=""; RH_MISS=0
+  if [ "$ST" = "active" ]; then
+    IFS='|' read -r BH_CONN BH_RTT < <(mc_bp_health %d)
+    for _rp in %s; do
+      mc_port_listening "$_rp" || RH_MISS=$((RH_MISS + 1))
+    done
+    if [ "$BH_CONN" = "1" ] && [ -n %s ]; then
+      MS=$(mc_ping_avg %s "" %s 1)
+    elif [ -z "$BH_CONN" ] && [ -n %s ]; then
+      MS=$(mc_ping_avg %s "" %s 1)
+    fi
+  fi`, t.ID, pCheck, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget), sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
+				}
+			} else if t.Engine == "eztunnel" {
+				ezSpec := normalizeEZTunnelTransport(baseTr)
+				_, pCheck := joinNormalizedPorts(t.Ports)
+				if ezSpec.IsTun {
+					probeBlock = fmt.Sprintf(`EST_CNT=0; MS=""; RH_MISS=0
+  if [ "$ST" = "active" ]; then
+    IFS='|' read -r BH_CONN BH_RTT < <(mc_ez_health %d)
+    [ -n "$BH_RTT" ] && MS="$BH_RTT"
+    if [ -z "$MS" ] && [ -n %s ] && [ -d "/sys/class/net/%s" ]; then
+      MS=$(mc_ping_avg -4 %s %s 1)
+      [ -z "$MS" ] && MS=$(mc_ping_avg -4 "" %s 1)
+    fi
+    if [ -n "$MS" ] && [ "$BH_CONN" != "1" ]; then BH_CONN="1"; fi
+  fi`, t.ID, sshclient.ShQuote(iface), iface, sshclient.ShQuote(iface), sshclient.ShQuote(target), sshclient.ShQuote(target))
+				} else {
+					probeBlock = fmt.Sprintf(`EST_CNT=0; MS=""; RH_MISS=0
+  if [ "$ST" = "active" ]; then
+    IFS='|' read -r BH_CONN BH_RTT < <(mc_ez_health %d)
+    [ -n "$BH_RTT" ] && MS="$BH_RTT"
+    for _rp in %s; do
+      mc_port_listening "$_rp" || RH_MISS=$((RH_MISS + 1))
+    done
+    if [ -z "$MS" ] && [ "$BH_CONN" = "1" ] && [ -n %s ]; then
+      MS=$(mc_ping_avg %s "" %s 1)
+    elif [ -z "$MS" ] && [ -z "$BH_CONN" ] && [ -n %s ]; then
+      MS=$(mc_ping_avg %s "" %s 1)
+    fi
+  fi`, t.ID, pCheck, sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget), sshclient.ShQuote(fbTarget), fbFlag, sshclient.ShQuote(fbTarget))
+				}
 			} else if t.Engine == "gost" && !isUDPLike && t.TunnelPort > 0 {
 				// GOST v3 direct TCP/TLS tunnel (mwss / mtls / grpc): verify listeners, established/idle sockets, CLOSE_WAIT leak count; if idle, probe Foreign listener TCP RTT
 				_, ctrlChk := mkTcpCtrlCheck(t.TunnelPort, t.Ports, unit)
@@ -1541,6 +1869,8 @@ except Exception:
 					detLow := strings.ToLower(connDet)
 					if detLow == "tunnel unreachable" || detLow == "no active udp peer" || detLow == "gost exit unreachable" || detLow == "no active peer" ||
 						detLow == "mpulse unreachable" || detLow == "wattun session disconnected" || detLow == "wattun unreachable" ||
+						detLow == "backpack disconnected" || detLow == "backpack unreachable" ||
+						detLow == "eztunnel disconnected" || detLow == "eztunnel unreachable" ||
 						strings.HasPrefix(detLow, "rathole degraded") || strings.HasPrefix(detLow, "rathole port missing") {
 						connOK = true
 						if connCnt <= 0 {
@@ -2083,7 +2413,7 @@ print("SPEED={:.2f}".format(mbps))
 
 	eng, _ := normalizeTunnelEngineAlias(req.Engine)
 	switch eng {
-	case "mpulse", "wattun", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
+	case "mpulse", "backpack", "eztunnel", "wattun", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
 	default:
 		fail(w, http.StatusBadRequest, "unsupported protocol engine: "+eng)
 		return
@@ -2096,6 +2426,10 @@ print("SPEED={:.2f}".format(mbps))
 			trans = "tls"
 		} else if eng == "mpulse" {
 			trans = "pulse-reality"
+		} else if eng == "backpack" {
+			trans = "stealth"
+		} else if eng == "eztunnel" {
+			trans = "reality"
 		} else if eng == "wattun" {
 			trans = "tcp"
 		} else {
@@ -2152,11 +2486,17 @@ print("SPEED={:.2f}".format(mbps))
 	sinkPidFile := fmt.Sprintf("/tmp/mc-ptsink-%d-%d.pid", testID, seq)
 	baseT, _ := splitTransportIPMode(trans)
 	isMPKernel := eng == "mpulse" && mpulseIsKernelTransport(baseT)
+	isBPIface := eng == "backpack" && normalizeBackPackTransport(baseT).HasIface
+	isEZTun := eng == "eztunnel" && normalizeEZTunnelTransport(baseT).IsTun
 	testTok := "mctest" + randTunnelToken()[:10]
 	mpIface := ""
 	if isMPKernel {
 		mpIface = mpulseIfaceName(testTok, testID, baseT)
 		testIf = mpIface
+	} else if isBPIface {
+		testIf = backpackIfaceName(testID, baseT)
+	} else if isEZTun {
+		testIf = eztunnelIfaceName(testID, baseT)
 	}
 
 	cleanupSide := fmt.Sprintf(`if [ -f %s ]; then
@@ -2169,7 +2509,7 @@ fi
 systemctl stop %s.service 2>/dev/null || true
 systemctl kill -s SIGKILL %s.service 2>/dev/null || true
 [ -x /etc/mcontrol/tunnels/%s-stop.sh ] && /etc/mcontrol/tunnels/%s-stop.sh 2>/dev/null || true
-rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[._-]* 2>/dev/null || true
+rm -f /etc/systemd/system/%s.service /etc/mcontrol/tunnels/%s[._-]* /run/backpack/%s.bp.sock /run/mcontrol-ez-%d.sock 2>/dev/null || true
 systemctl reset-failed %s.service 2>/dev/null || true
 ip link del %s 2>/dev/null || true
 ip tunnel del %s 2>/dev/null || true
@@ -2191,7 +2531,7 @@ ip -6 tunnel del %s 2>/dev/null || true
     done
   done
 ) 200>/run/mc-pt-ipt.lock`,
-		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testUnit, testUnit, testUnit, testUnit, testIf, testIf, testSit, testSit, testID, testIf, testTag, ptTag, testTag, ptTag, testTag, ptTag, mpIface, mpIface, mpIface, mpIface)
+		sinkPidFile, sinkPidFile, sinkPidFile, testUnit, testUnit, testUnit, testUnit, testUnit, testUnit, testUnit, testID, testUnit, testIf, testIf, testSit, testSit, testID, testIf, testTag, ptTag, testTag, ptTag, testTag, ptTag, mpIface, mpIface, mpIface, mpIface)
 
 	cleanupNow := func() {
 		go func() {
@@ -2250,12 +2590,14 @@ ip -6 tunnel del %s 2>/dev/null || true
 done
 `, ctrlPort, dataPort, sshclient.ShQuote(ptTag), sshclient.ShQuote(ptTag), sshclient.ShQuote(ptTag), sshclient.ShQuote(ptTag))
 
-	isKernel := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || isMPKernel
+	isKernel := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || isMPKernel || isBPIface || isEZTun
 
 	// Embed the detached Foreign dual-stack sink directly inside forCmd (single-quoted Python, all 3 FDs closed).
 	// Supports 'P' (fast ping), 'D' (1.8s Foreign -> Iran download speed stream), and 'S' (legacy upload sink).
 	var sinkLaunch string
-	isUDPOnly := (eng == "backhaul" && baseT == "udp") || (eng == "mpulse" && (mpulseIsUDPOnly(baseT) || normalizeMPulseTransport(baseT).Transport == "udp-game" || normalizeMPulseTransport(baseT).Transport == "pulse-udp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcpmux"))
+	isUDPOnly := (eng == "backhaul" && baseT == "udp") ||
+		(eng == "backpack" && backpackIsUDPOnly(baseT)) ||
+		(eng == "mpulse" && (mpulseIsUDPOnly(baseT) || normalizeMPulseTransport(baseT).Transport == "udp-game" || normalizeMPulseTransport(baseT).Transport == "pulse-udp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcpmux"))
 	if isUDPOnly {
 		sinkLaunch = fmt.Sprintf(`
 if command -v python3 >/dev/null 2>&1; then
@@ -2353,13 +2695,13 @@ fi`, dataPort, dataPort, sinkPidFile)
 	forCmd = openTestPort + sinkLaunch + "\n" + forCmd
 
 	var rI, rF sshclient.Result
-	if eng == "gost" || (eng == "mpulse" && mpulseBaseNeedsForeignFirst(trans)) || (eng == "wattun" && wattunBaseNeedsForeignFirst(trans)) {
+	if tunnelBaseNeedsForeignFirst(eng, trans) {
 		// Direct Iran -> Foreign tunnels: start Foreign listener FIRST to avoid handshake race
 		rF = h.runOnServer(forSrv, forCmd, 16*time.Second)
 		if rF.Err == nil {
 			rI = h.runOnServer(iranSrv, iranCmd, 16*time.Second)
 		}
-	} else if (eng == "mpulse" && !isMPKernel) || (eng == "wattun" && !wattunBaseNeedsForeignFirst(trans)) {
+	} else if tunnelBaseNeedsIranFirst(eng, trans) {
 		// Reverse userspace tunnels: start Iran listener FIRST so Foreign dialer connects cleanly on first try
 		rI = h.runOnServer(iranSrv, iranCmd, 16*time.Second)
 		if rI.Err == nil {
@@ -2440,6 +2782,10 @@ fi`, dataPort, dataPort, sinkPidFile)
 	avgStr, okHost, peerIP := "", "", testSub+".2"
 	if isMPKernel {
 		peerIP = mpulseFirstExitVIP(testTok, testID)
+	} else if isBPIface {
+		_, peerIP = backpackTunnelIPs(testID, normalizeBackPackTransport(baseT).Mode)
+	} else if isEZTun {
+		_, peerIP = eztunnelTunIPs(testID)
 	}
 	if isKernel {
 		time.Sleep(350 * time.Millisecond)
@@ -2578,7 +2924,7 @@ fi`, primaryHost, fallbackHost, dataPort, dataPort, ctrlPort, ctrlPort, ctrlPort
 				}
 			}
 		}
-		if (avgStr == "" || avgStr == "FAIL") && eng != "paqet" && eng != "mpulse" && eng != "wattun" {
+		if (avgStr == "" || avgStr == "FAIL") && eng != "paqet" && eng != "mpulse" && eng != "wattun" && eng != "backpack" && eng != "eztunnel" {
 			estCheck := fmt.Sprintf(`EST=$(ss -Htn state established "( sport = :%d or dport = :%d )" 2>/dev/null | wc -l | tr -d '[:space:]')
 RTT=$(ss -Hti state established "( sport = :%d or dport = :%d )" 2>/dev/null | sed -nE 's/.*rtt:([0-9.]+).*/\1/p' | head -n1)
 echo "EST=${EST:-0}|RTT=${RTT:-}"`, ctrlPort, ctrlPort, ctrlPort, ctrlPort)
@@ -2982,9 +3328,9 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch req.Engine {
-	case "mpulse", "wattun", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
+	case "mpulse", "backpack", "eztunnel", "wattun", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
 	default:
-		fail(w, http.StatusBadRequest, "unsupported engine (mpulse, backhaul, rathole, paqet)")
+		fail(w, http.StatusBadRequest, "unsupported engine (mpulse, backpack, eztunnel, wattun, backhaul, rathole, paqet)")
 		return
 	}
 	if req.TunnelPort <= 0 || req.TunnelPort > 65535 {
@@ -3004,6 +3350,10 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 			req.Transport = "tcp"
 		case "mpulse":
 			req.Transport = "pulse-reality"
+		case "backpack":
+			req.Transport = "stealth"
+		case "eztunnel":
+			req.Transport = "reality"
 		case "paqet":
 			req.Transport = "kcp"
 		case "gre", "ip6gre", "ipip", "vxlan":
@@ -3015,7 +3365,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	if req.IPMode == "dual" {
 		req.IPMode = "v4"
 	}
-	if req.Engine == "mpulse" || req.Engine == "wattun" || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" {
+	if req.Engine == "mpulse" || req.Engine == "backpack" || req.Engine == "eztunnel" || req.Engine == "wattun" || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" {
 		irV6 := strings.EqualFold(strings.TrimSpace(req.IranIPVer), "v6")
 		frV6 := strings.EqualFold(strings.TrimSpace(req.ForeignIPVer), "v6")
 		if req.IPMode == "v64" {
@@ -3077,7 +3427,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		if v6F != "" {
 			forSrv.IPv6 = v6F
 		}
-		if req.Engine == "mpulse" || req.Engine == "wattun" || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" {
+		if req.Engine == "mpulse" || req.Engine == "backpack" || req.Engine == "eztunnel" || req.Engine == "wattun" || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" {
 			irHasV4 := isValidIPv4Addr(iranSrv.Host) || isPublicIPv4Addr(iranSrv.IPv4)
 			frHasV4 := isValidIPv4Addr(forSrv.Host) || isPublicIPv4Addr(forSrv.IPv4)
 			switch req.IPMode {
@@ -3234,8 +3584,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
-					wtNeedPort := req.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(req.Transport); return c }())
-					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && ((req.Engine == "mpulse" && mpulseHasIranControlPort(req.Transport)) || wtNeedPort || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "vxlan") {
+					if ex.TunnelPort > 0 && ex.TunnelPort == req.TunnelPort && tunnelHasIranControlPort(req.Engine, req.Transport) {
 						conflicts = append(conflicts, fmt.Sprintf("control port %d (used by active tunnel %q)", req.TunnelPort, ex.Name))
 					}
 				}
@@ -3246,8 +3595,7 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 			}
 			// Live listening-port check on Iran server via ss -tulnp
 			checkPorts := append([]int{}, portList...)
-			wtNeedPortLive := req.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(req.Transport); return c }())
-			if ((req.Engine == "mpulse" && mpulseHasIranControlPort(req.Transport)) || wtNeedPortLive || req.Engine == "backhaul" || req.Engine == "rathole" || req.Engine == "paqet" || req.Engine == "gost" || req.Engine == "vxlan") && req.TunnelPort > 0 {
+			if tunnelHasIranControlPort(req.Engine, req.Transport) && req.TunnelPort > 0 {
 				checkPorts = append(checkPorts, req.TunnelPort)
 			}
 			if liveBusy := h.probeBusyListeningPorts(iranSrv, checkPorts); len(liveBusy) > 0 {
@@ -3355,12 +3703,12 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 
 	var resIran, resFor sshclient.Result
-	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) || (tun.Engine == "wattun" && !wattunIsReverse(tun)) {
+	if tunnelNeedsForeignFirst(tun) {
 		resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
 		if resFor.Err == nil {
 			resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 		}
-	} else if tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) {
+	} else if tunnelNeedsIranFirst(tun) {
 		resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 		if resIran.Err == nil {
 			resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
@@ -3703,7 +4051,7 @@ func buildTunnelDeployScriptsCore(t *db.Tunnel, iran, foreign *db.Server, ports 
 			bindWild = "[::]"
 		}
 		dualStackPrep = "sysctl -w net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 net.ipv6.bindv6only=0 >/dev/null 2>&1 || true\n"
-		if iranHasV6 && forHasV6 && (t.Engine == "mpulse" || t.Engine == "wattun" || t.Engine == "backhaul" || t.Engine == "rathole" || t.Engine == "gost") {
+		if iranHasV6 && forHasV6 && (t.Engine == "mpulse" || t.Engine == "backpack" || t.Engine == "eztunnel" || t.Engine == "wattun" || t.Engine == "backhaul" || t.Engine == "rathole" || t.Engine == "gost") {
 			iranAddr = iran.IPv6
 			forAddr = foreign.IPv6
 		} else {
@@ -4565,6 +4913,12 @@ echo "active"
 
 	case "mpulse":
 		return buildMPulseDeployScripts(t, iran, foreign, ports, unit, cfgDir, baseTrans, ipMode, iranV4, forV4, iranAddr, forAddr, bindWild, dualStackPrep, iranHasV6, forHasV6, panelID)
+
+	case "backpack":
+		return buildBackPackDeployScripts(t, iran, foreign, ports, unit, cfgDir, baseTrans, ipMode, iranV4, forV4, iranAddr, forAddr, bindWild, dualStackPrep, iranHasV6, forHasV6)
+
+	case "eztunnel":
+		return buildEZTunnelDeployScripts(t, iran, foreign, ports, unit, cfgDir, baseTrans, ipMode, iranV4, forV4, iranAddr, forAddr, bindWild, dualStackPrep, iranHasV6, forHasV6)
 
 	case "wattun":
 		// WatTunnel v4.7.0+ Encrypted Anti-DPI Tunnel (Iran client <-> Foreign server)
@@ -5536,8 +5890,7 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 							}
 						}
 					}
-					wtStartPort := tun.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(tun.Transport); return c }())
-					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && ((tun.Engine == "mpulse" && mpulseHasIranControlPort(tun.Transport)) || wtStartPort || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
+					if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && tunnelHasIranControlPort(tun.Engine, tun.Transport) {
 						confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 					}
 				}
@@ -5556,12 +5909,12 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 					}
 					iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 					var dIr, dFr sshclient.Result
-					if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) || (tun.Engine == "wattun" && !wattunIsReverse(tun)) {
+					if tunnelNeedsForeignFirst(tun) {
 						dFr = h.runOnServer(forSrv, forCmd, 60*time.Second)
 						if dFr.Err == nil {
 							dIr = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 						}
-					} else if tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) {
+					} else if tunnelNeedsIranFirst(tun) {
 						dIr = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 						if dIr.Err == nil {
 							dFr = h.runOnServer(forSrv, forCmd, 60*time.Second)
@@ -5602,14 +5955,14 @@ func (h *Handler) handleTunnelAction(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var rIran, rFor sshclient.Result
-	if (req.Action == "start" || req.Action == "restart") && (tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) || (tun.Engine == "wattun" && !wattunIsReverse(tun))) {
+	if (req.Action == "start" || req.Action == "restart") && tunnelNeedsForeignFirst(tun) {
 		if forSrv != nil {
 			rFor = h.runOnServer(forSrv, cmd, 25*time.Second)
 		}
 		if iranSrv != nil {
 			rIran = h.runOnServer(iranSrv, cmd, 25*time.Second)
 		}
-	} else if (req.Action == "start" || req.Action == "restart") && (tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun))) {
+	} else if (req.Action == "start" || req.Action == "restart") && tunnelNeedsIranFirst(tun) {
 		if iranSrv != nil {
 			rIran = h.runOnServer(iranSrv, cmd, 25*time.Second)
 		}
@@ -5687,7 +6040,7 @@ systemctl stop "${UNIT}.service" 2>/dev/null || true
 systemctl disable --now "${UNIT}.service" 2>/dev/null || true
 systemctl kill -s SIGKILL "${UNIT}.service" 2>/dev/null || true
 [ -x "/etc/mcontrol/tunnels/${UNIT}-stop.sh" ] && "/etc/mcontrol/tunnels/${UNIT}-stop.sh" 2>/dev/null || true
-rm -f "/etc/systemd/system/${UNIT}.service" "/etc/systemd/system/multi-user.target.wants/${UNIT}.service" /etc/mcontrol/tunnels/${UNIT}[._-]* 2>/dev/null || true
+rm -f "/etc/systemd/system/${UNIT}.service" "/etc/systemd/system/multi-user.target.wants/${UNIT}.service" /etc/mcontrol/tunnels/${UNIT}[._-]* "/run/backpack/${UNIT}.bp.sock" "/run/mcontrol-ez-%[7]d.sock" 2>/dev/null || true
 systemctl daemon-reload 2>/dev/null || true
 systemctl reset-failed "${UNIT}.service" 2>/dev/null || true
 # Safely kill any orphan tunnel binary referencing this config (NEVER kill self/parent bash!)
@@ -5708,6 +6061,11 @@ ip link del %[3]s 2>/dev/null || true
 ip tunnel del %[3]s 2>/dev/null || true
 ip -6 tunnel del %[3]s 2>/dev/null || true
 ip link del %[4]s 2>/dev/null || true
+for _extra_if in bp%[7]d bpawg%[7]d bpk%[7]d ez%[7]d; do
+  ip link del "$_extra_if" 2>/dev/null || true
+  ip tunnel del "$_extra_if" 2>/dev/null || true
+  ip -6 tunnel del "$_extra_if" 2>/dev/null || true
+done
 if [ -n "$MP_IF" ]; then
   ip link del "$MP_IF" 2>/dev/null || true
   ip tunnel del "$MP_IF" 2>/dev/null || true
@@ -5845,7 +6203,7 @@ for P in %s; do
     [ -z "$PID" ] || [ "$PID" -le 1 ] 2>/dev/null || [ "$PID" = "$$" ] || [ "$PID" = "$PPID" ] && continue
     COMM=$(cat "/proc/$PID/comm" 2>/dev/null || true)
     case "$COMM" in
-      mpulse|wattun|bh|backhaul|rathole|gost|paqet|realm)
+      mpulse|backpack|eztunnel|wattun|bh|backhaul|rathole|gost|paqet|realm)
         UNIT=$(grep -oE 'mcontrol-tun-[0-9]+\.service' "/proc/$PID/cgroup" 2>/dev/null | head -n1 || true)
         if [ -n "$UNIT" ]; then
           systemctl disable --now "$UNIT" 2>/dev/null || true
@@ -6070,10 +6428,14 @@ func (h *Handler) handleTunnelSpeedtest(w http.ResponseWriter, r *http.Request) 
 	_, portList, _ := normalizePorts(tun.Ports)
 	baseTrSpd, _ := splitTransportIPMode(tun.Transport)
 	isMPKernel := tun.Engine == "mpulse" && mpulseIsKernelTransport(tun.Transport)
-	isKernel := tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" || isMPKernel
-	isRawUDP := (tun.Engine == "backhaul" && strings.EqualFold(baseTrSpd, "udp")) || (tun.Engine == "mpulse" && mpulseIsUDPOnly(baseTrSpd))
+	isBPIface := tun.Engine == "backpack" && normalizeBackPackTransport(baseTrSpd).HasIface
+	isEZTun := tun.Engine == "eztunnel" && normalizeEZTunnelTransport(baseTrSpd).IsTun
+	isKernel := tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" || isMPKernel || isBPIface || isEZTun
+	isRawUDP := (tun.Engine == "backhaul" && strings.EqualFold(baseTrSpd, "udp")) ||
+		(tun.Engine == "mpulse" && mpulseIsUDPOnly(baseTrSpd)) ||
+		(tun.Engine == "backpack" && backpackIsUDPOnly(baseTrSpd))
 
-	// For kernel tunnels (GRE/IP6GRE/VXLAN/MPulse L3 & Mesh), test directly over the tunnel peer IP.
+	// For kernel tunnels (GRE/IP6GRE/VXLAN/MPulse L3 & Mesh/BackPack L3-AWG-Kernel/EZTunnel TUN), test directly over the tunnel peer IP.
 	// On MPulse v1.7.1 kernel modes, restrictExit() only accepts allow_ports; prefer a free port from portList
 	// first, and only fall back to 49155 with a temporary Foreign INPUT rule on the tunnel interface.
 	targetHost := "127.0.0.1"
@@ -6082,6 +6444,10 @@ func (h *Handler) handleTunnelSpeedtest(w http.ResponseWriter, r *http.Request) 
 	if isMPKernel {
 		targetHost = mpulseFirstExitVIP(tun.Token, tun.ID)
 		mpKernelIface = mpulseIfaceName(tun.Token, tun.ID, tun.Transport)
+	} else if isBPIface {
+		_, targetHost = backpackTunnelIPs(tun.ID, normalizeBackPackTransport(baseTrSpd).Mode)
+	} else if isEZTun {
+		_, targetHost = eztunnelTunIPs(tun.ID)
 	} else if isKernel {
 		sub := tun.Subnet
 		if sub == "" {
@@ -6291,12 +6657,12 @@ echo $! > %s
 			}
 
 			var rI, rF sshclient.Result
-			if tun.Engine == "gost" || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) || (tun.Engine == "wattun" && !wattunIsReverse(tun)) {
+			if tunnelNeedsForeignFirst(tun) {
 				rF = h.runOnServer(forSrv, benchBasePrep+fwOpen+startSinkIso+forDep, 25*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iranSrv, benchBasePrep+fwOpen+iranDep, 25*time.Second)
 				}
-			} else if tun.Engine == "mpulse" {
+			} else if tunnelNeedsIranFirst(tun) {
 				rI = h.runOnServer(iranSrv, benchBasePrep+fwOpen+iranDep, 25*time.Second)
 				if rI.Err == nil {
 					rF = h.runOnServer(forSrv, benchBasePrep+fwOpen+startSinkIso+forDep, 25*time.Second)
@@ -7179,16 +7545,21 @@ func (h *Handler) handleCreateMultiHopTunnel(w http.ResponseWriter, r *http.Requ
 		req.Preset = mhDefPreset
 	}
 	switch eng {
-	case "mpulse", "wattun", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
+	case "mpulse", "backpack", "eztunnel", "wattun", "backhaul", "rathole", "paqet", "gost", "gre", "ip6gre", "vxlan":
 	default:
 		fail(w, http.StatusBadRequest, "unsupported engine for multi-hop tunnel")
 		return
 	}
 	tr := strings.ToLower(strings.TrimSpace(req.Transport))
 	if tr == "" {
-		if eng == "mpulse" {
+		switch eng {
+		case "mpulse":
 			tr = "pulse-reality"
-		} else {
+		case "backpack":
+			tr = "stealth"
+		case "eztunnel":
+			tr = "reality"
+		default:
 			tr = "tcpmux"
 		}
 	}
@@ -7384,17 +7755,7 @@ func (h *Handler) handleCheckTunnelPorts(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	chkEng, _ := normalizeTunnelEngineAlias(req.Engine)
-	needCtrlOnIran := req.TunnelPort > 0
-	if chkEng == "gre" || chkEng == "ip6gre" || chkEng == "ipip" {
-		needCtrlOnIran = false
-	} else if chkEng == "mpulse" && strings.TrimSpace(req.Transport) != "" && !mpulseHasIranControlPort(req.Transport) {
-		needCtrlOnIran = false
-	} else if chkEng == "wattun" && strings.TrimSpace(req.Transport) != "" {
-		c, _, _, _ := normalizeWattunTransport(req.Transport)
-		if wattunIsBareIPCarrier(c) {
-			needCtrlOnIran = false
-		}
-	}
+	needCtrlOnIran := req.TunnelPort > 0 && tunnelHasIranControlPort(chkEng, req.Transport)
 	_, portList, _ := normalizePorts(req.Ports)
 	newPortSet := map[int]bool{}
 	for _, p := range portList {
@@ -8037,12 +8398,11 @@ else
 fi`, unit)
 
 	var rIr, rFr sshclient.Result
-	engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
-	if engLow == "gost" || engLow == "paqet" || (engLow == "mpulse" && mpulseIsDirect(tun)) || (engLow == "wattun" && !wattunIsReverse(tun)) {
+	if tunnelNeedsForeignFirst(tun) {
 		// Direct Iran -> Foreign tunnels: restart Foreign listener FIRST, then Iran entry
 		rFr = h.runOnServer(forSrv, restartCmd, 25*time.Second)
 		rIr = h.runOnServer(iranSrv, restartCmd, 25*time.Second)
-	} else if engLow == "mpulse" || engLow == "rathole" || engLow == "backhaul" || (engLow == "wattun" && wattunIsReverse(tun)) {
+	} else if tunnelNeedsIranFirst(tun) {
 		// Reverse tunnels (Iran server -> Foreign client): restart Iran server FIRST, then Foreign client so control channels reconnect cleanly
 		rIr = h.runOnServer(iranSrv, restartCmd, 25*time.Second)
 		rFr = h.runOnServer(forSrv, restartCmd, 25*time.Second)
@@ -8296,6 +8656,8 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 	hasRH := strings.Contains(irTools, "rathole") && strings.Contains(frTools, "rathole")
 	hasGost := strings.Contains(irTools, "gost") && strings.Contains(frTools, "gost")
 	hasMP := strings.Contains(irTools, "mpulse") && strings.Contains(frTools, "mpulse")
+	hasBP := strings.Contains(irTools, "backpack") && strings.Contains(frTools, "backpack")
+	hasEZ := strings.Contains(irTools, "eztunnel") && strings.Contains(frTools, "eztunnel")
 
 	var cands []BenchCandidate
 	addCand := func(eng, tr, ipm, lbl string) {
@@ -8330,6 +8692,16 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 		addCand("backhaul", "tcp", stack, "Backhaul TCP")
 		addCand("backhaul", "wssmux", stack, "Backhaul WSSMUX")
 		addCand("backhaul", "wsmux", stack, "Backhaul WSMUX")
+	}
+	if hasBP {
+		addCand("backpack", "stealth", stack, "BackPack Stealth (Reverse)")
+		addCand("backpack", "tcpmux-stealth+", stack, "BackPack TCPMUX Stealth+ (Reverse)")
+		addCand("backpack", "l3-pck", stack, "BackPack L3-PCK (Direct)")
+	}
+	if hasEZ {
+		addCand("eztunnel", "reality", stack, "EZTunnel REALITY (Reverse)")
+		addCand("eztunnel", "reality-dir", stack, "EZTunnel REALITY (Direct)")
+		addCand("eztunnel", "xhttps", stack, "EZTunnel XHTTPS (Reverse)")
 	}
 	if hasRH {
 		addCand("rathole", "tcp", stack, "Rathole TCP")
@@ -8418,12 +8790,12 @@ func (h *Handler) autoHealReplaceViaMSmart(tun *db.Tunnel, iranSrv, forSrv *db.S
 
 	iranCmd, forCmd := buildTunnelDeployScripts(&updated, iranSrv, forSrv, portList, h.panelInstanceID())
 	var rIr, rFr sshclient.Result
-	if updated.Engine == "gost" || updated.Engine == "paqet" || (updated.Engine == "mpulse" && mpulseIsDirect(&updated)) || (updated.Engine == "wattun" && !wattunIsReverse(&updated)) {
+	if tunnelNeedsForeignFirst(&updated) {
 		rFr = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		if rFr.Err == nil {
 			rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		}
-	} else if updated.Engine == "mpulse" || updated.Engine == "rathole" || updated.Engine == "backhaul" || (updated.Engine == "wattun" && wattunIsReverse(&updated)) {
+	} else if tunnelNeedsIranFirst(&updated) {
 		rIr = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		if rIr.Err == nil {
 			rFr = h.runOnServer(forSrv, forCmd, 45*time.Second)
@@ -8583,13 +8955,12 @@ func (h *Handler) rebuildSingleTunnel(tunnelID int64) error {
 	h.setTunnelGraceWindow(tun.ID, 35*time.Second)
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, portList, h.panelInstanceID())
 	var rI, rF sshclient.Result
-	engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
-	if engLow == "gost" || engLow == "paqet" || (engLow == "mpulse" && mpulseIsDirect(tun)) || (engLow == "wattun" && !wattunIsReverse(tun)) {
+	if tunnelNeedsForeignFirst(tun) {
 		rF = h.runOnServer(forSrv, forCmd, 55*time.Second)
 		if rF.Err == nil {
 			rI = h.runOnServer(iranSrv, iranCmd, 55*time.Second)
 		}
-	} else if engLow == "mpulse" || engLow == "rathole" || engLow == "backhaul" || (engLow == "wattun" && wattunIsReverse(tun)) {
+	} else if tunnelNeedsIranFirst(tun) {
 		rI = h.runOnServer(iranSrv, iranCmd, 55*time.Second)
 		if rI.Err == nil {
 			rF = h.runOnServer(forSrv, forCmd, 55*time.Second)

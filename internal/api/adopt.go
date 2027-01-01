@@ -33,7 +33,7 @@ for f in /etc/systemd/system/mcontrol-tun-*.service; do
   echo "@@UNIT $u $st"
   base64 < "$f" | tr -d '\n'; echo
   echo "@@END"
-  for ext in toml yaml yml mpulse.json json sh; do
+  for ext in toml bp.toml yaml yml mpulse.json ez.json json sh; do
     cf="/etc/mcontrol/tunnels/$u.$ext"
     if [ -f "$cf" ]; then
       echo "@@CFG $u $ext"
@@ -44,7 +44,7 @@ for f in /etc/systemd/system/mcontrol-tun-*.service; do
 done
 if command -v ss >/dev/null 2>&1; then
   echo "@@SS"
-  PORTS=$(grep -hoE '(bind_addr|remote_addr|listen_addr|addr|listen|peer)"?[[:space:]]*[:=][[:space:]]*"?[^"#[:space:]]+:[0-9]{1,5}' /etc/mcontrol/tunnels/mcontrol-tun-*.toml /etc/mcontrol/tunnels/mcontrol-tun-*.yaml /etc/mcontrol/tunnels/mcontrol-tun-*.yml /etc/mcontrol/tunnels/mcontrol-tun-*.mpulse.json /etc/mcontrol/tunnels/mcontrol-tun-*.json 2>/dev/null | grep -oE '[0-9]{1,5}$' | sort -u | head -n 80)
+  PORTS=$(grep -hoE '(bind_addr|remote_addr|listen_addr|addr|listen|peer|endpoint)"?[[:space:]]*[:=][[:space:]]*"?[^"#[:space:]]+:[0-9]{1,5}' /etc/mcontrol/tunnels/mcontrol-tun-*.toml /etc/mcontrol/tunnels/mcontrol-tun-*.yaml /etc/mcontrol/tunnels/mcontrol-tun-*.yml /etc/mcontrol/tunnels/mcontrol-tun-*.mpulse.json /etc/mcontrol/tunnels/mcontrol-tun-*.ez.json /etc/mcontrol/tunnels/mcontrol-tun-*.json 2>/dev/null | grep -oE '[0-9]{1,5}$' | sort -u | head -n 80)
   for p in $PORTS; do
     ss -tnH state established "( sport = :$p or dport = :$p )" 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 8
     ss -unH "( sport = :$p or dport = :$p )" 2>/dev/null | awk 'NF>=4 {print $(NF-1), $NF}' | head -n 6
@@ -439,6 +439,10 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 				dt.Engine = "rathole"
 			case strings.Contains(lowSvc, "mpulse"):
 				dt.Engine = "mpulse"
+			case strings.Contains(lowSvc, "backpack") || ru.CfgExt == "bp.toml":
+				dt.Engine = "backpack"
+			case strings.Contains(lowSvc, "eztunnel") || ru.CfgExt == "ez.json":
+				dt.Engine = "eztunnel"
 			case strings.Contains(lowSvc, "wattun") || ru.CfgExt == "yml":
 				dt.Engine = "wattun"
 			case strings.Contains(lowSvc, "gost"):
@@ -464,6 +468,240 @@ func parseMControlScan(out string, srv *db.Server) []DetectedMCTunnel {
 
 		cfg := ru.CfgBody
 		switch ru.CfgExt {
+		case "bp.toml":
+			dt.Engine = "backpack"
+			portSet := map[int]bool{}
+			curSec := ""
+			var bpTransport, bpEnc, bpSpeed, bpCarrier, bpKernel, bpMode, bpRole, bpAddr, bpEndpoint, bpRemote string
+			for _, rawLine := range strings.Split(cfg, "\n") {
+				line := strings.TrimSpace(rawLine)
+				if line == "" || strings.HasPrefix(line, "#") {
+					continue
+				}
+				if sm := mcTomlSectionRe.FindStringSubmatch(line); len(sm) == 2 {
+					curSec = strings.ToLower(strings.TrimSpace(sm[1]))
+					continue
+				}
+				if strings.HasPrefix(line, "listen_port") || strings.HasPrefix(line, "port ") || strings.HasPrefix(line, "port=") {
+					if eq := strings.Index(line, "="); eq > 0 {
+						if p := atoiSafe(strings.TrimSpace(line[eq+1:])); p > 0 && dt.TunnelPort == 0 {
+							dt.TunnelPort = p
+						}
+					}
+					continue
+				}
+				km := mcKVQuoteRe.FindStringSubmatch(line)
+				if len(km) != 3 {
+					continue
+				}
+				k, v := strings.ToLower(km[1]), km[2]
+				switch k {
+				case "transport":
+					bpTransport = strings.ToLower(v)
+				case "encryption":
+					bpEnc = strings.ToLower(v)
+				case "speed":
+					bpSpeed = strings.ToLower(v)
+				case "carrier":
+					bpCarrier = strings.ToLower(v)
+				case "method":
+					bpKernel = strings.ToLower(v)
+				case "mode":
+					bpMode = strings.ToLower(v)
+				case "role":
+					bpRole = strings.ToLower(v)
+				case "token":
+					dt.Token = v
+				case "bind_addr", "addr":
+					bpAddr = v
+				case "remote_addr":
+					bpRemote = v
+				case "endpoint":
+					bpEndpoint = v
+				}
+			}
+			switch curSec {
+			case "l3":
+				if bpMode == "dial" {
+					dt.Side = "iran"
+				} else {
+					dt.Side = "foreign"
+				}
+				if bpCarrier == "ip6gre" {
+					dt.Transport = "l3-gre@v6"
+				} else if bpCarrier != "" {
+					dt.Transport = "l3-" + bpCarrier
+				}
+			case "awg", "awg.obfuscation":
+				if bpEndpoint != "" {
+					dt.Side = "iran"
+				} else {
+					dt.Side = "foreign"
+				}
+				dt.Transport = "awg"
+			case "kernel":
+				if bpRole == "iran" {
+					dt.Side = "iran"
+				} else {
+					dt.Side = "foreign"
+				}
+				if bpKernel != "" {
+					dt.Transport = "kernel-" + bpKernel
+				}
+			default:
+				if strings.Contains(cfg, "[server]") {
+					dt.Side = "iran"
+				} else if strings.Contains(cfg, "[client]") {
+					dt.Side = "foreign"
+				}
+				if bpTransport == "tcpmux" && bpSpeed == "stripe" {
+					dt.Transport = "tcpmux-stripe"
+				} else if bpTransport == "tcpmux" && bpEnc != "" {
+					dt.Transport = "tcpmux-" + bpEnc
+				} else if bpTransport != "" {
+					dt.Transport = bpTransport
+				} else {
+					dt.Transport = "stealth"
+				}
+			}
+			for _, candidate := range []string{bpRemote, bpEndpoint, bpAddr} {
+				if candidate == "" {
+					continue
+				}
+				ph, pp := splitHostPortLoose(candidate)
+				if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
+					dt.PeerHost = ph
+				}
+				if pp > 0 && dt.TunnelPort == 0 {
+					dt.TunnelPort = pp
+				}
+			}
+			if loc := mcPortsStartRe.FindStringIndex(cfg); loc != nil {
+				for _, item := range extractTomlArrayItems(cfg, loc[1]) {
+					extractBackhaulPortToken(item, portSet)
+				}
+			}
+			dt.Ports = formatPortSet(portSet)
+
+		case "ez.json":
+			dt.Engine = "eztunnel"
+			portSet := map[int]bool{}
+			var ez struct {
+				Mode        string `json:"mode"`
+				TunnelKey   string `json:"tunnel_key"`
+				ServerDials bool   `json:"server_dials"`
+				Gaming      any    `json:"gaming"`
+				Listeners   []struct {
+					Transport string `json:"transport"`
+					Addr      string `json:"addr"`
+					Parallax  *struct {
+						Mode string `json:"mode"`
+					} `json:"parallax"`
+					FEC *struct {
+						Lookalike string `json:"lookalike"`
+					} `json:"fec"`
+					Raw *struct {
+						Profile  string `json:"profile"`
+						PeerIP   string `json:"peer_ip"`
+						L4Port   int    `json:"l4_port"`
+						TLSHello string `json:"tls_hello"`
+					} `json:"raw"`
+					Maps []struct {
+						Bind string `json:"bind"`
+					} `json:"maps"`
+				} `json:"listeners"`
+				Paths []struct {
+					Transport string `json:"transport"`
+					Addr      string `json:"addr"`
+					Raw       *struct {
+						Profile  string `json:"profile"`
+						PeerIP   string `json:"peer_ip"`
+						L4Port   int    `json:"l4_port"`
+						TLSHello string `json:"tls_hello"`
+					} `json:"raw"`
+				} `json:"paths"`
+			}
+			if json.Unmarshal([]byte(ru.CfgBody), &ez) == nil {
+				if strings.EqualFold(ez.Mode, "server") {
+					dt.Side = "iran"
+				} else if strings.EqualFold(ez.Mode, "client") {
+					dt.Side = "foreign"
+				}
+				dt.Token = ez.TunnelKey
+				if len(ez.Listeners) > 0 {
+					l := ez.Listeners[0]
+					tr := strings.ToLower(strings.TrimSpace(l.Transport))
+					if tr == "tun" {
+						tr = "raw-tun"
+					} else if l.Raw != nil {
+						if l.Raw.Profile == "icmp" {
+							tr = "icmp"
+						} else if l.Raw.TLSHello != "" {
+							tr = "raw-tls"
+						}
+						if isUsableRemoteIP(l.Raw.PeerIP) && !hostMatches(l.Raw.PeerIP, srv) {
+							dt.PeerHost = l.Raw.PeerIP
+						}
+						if l.Raw.L4Port > 0 {
+							dt.TunnelPort = l.Raw.L4Port
+						}
+					} else {
+						if tr == "parallax" && l.Parallax != nil && l.Parallax.Mode == "packet" {
+							tr = "parallax-pkt"
+						} else if tr == "fec-udp" && l.FEC != nil && l.FEC.Lookalike != "" {
+							tr = strings.ToLower(l.FEC.Lookalike)
+						} else if tr == "fec-udp" && ez.Gaming != nil {
+							tr = "game"
+						}
+						if ez.ServerDials && tr != "" {
+							tr += "-dir"
+						}
+					}
+					dt.Transport = tr
+					ph, pp := splitHostPortLoose(l.Addr)
+					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
+						dt.PeerHost = ph
+					}
+					if pp > 0 && dt.TunnelPort == 0 {
+						dt.TunnelPort = pp
+					}
+					for _, m := range l.Maps {
+						if _, mp := splitHostPortLoose(m.Bind); mp > 0 {
+							portSet[mp] = true
+						}
+					}
+				} else if len(ez.Paths) > 0 {
+					p0 := ez.Paths[0]
+					tr := strings.ToLower(strings.TrimSpace(p0.Transport))
+					if tr == "tun" {
+						tr = "raw-tun"
+					} else if p0.Raw != nil {
+						if p0.Raw.Profile == "icmp" {
+							tr = "icmp"
+						} else if p0.Raw.TLSHello != "" {
+							tr = "raw-tls"
+						}
+						if isUsableRemoteIP(p0.Raw.PeerIP) && !hostMatches(p0.Raw.PeerIP, srv) {
+							dt.PeerHost = p0.Raw.PeerIP
+						}
+						if p0.Raw.L4Port > 0 {
+							dt.TunnelPort = p0.Raw.L4Port
+						}
+					} else if ez.ServerDials && tr != "" {
+						tr += "-dir"
+					}
+					dt.Transport = tr
+					ph, pp := splitHostPortLoose(p0.Addr)
+					if isUsableRemoteIP(ph) && !hostMatches(ph, srv) && dt.PeerHost == "" {
+						dt.PeerHost = ph
+					}
+					if pp > 0 && dt.TunnelPort == 0 {
+						dt.TunnelPort = pp
+					}
+				}
+			}
+			dt.Ports = formatPortSet(portSet)
+
 		case "toml":
 			if strings.Contains(cfg, "[server]") {
 				dt.Side = "iran"

@@ -258,6 +258,10 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 				baseTr = "tls"
 			} else if tun.Engine == "mpulse" {
 				baseTr = "pulse-reality"
+			} else if tun.Engine == "backpack" {
+				baseTr = "stealth"
+			} else if tun.Engine == "eztunnel" {
+				baseTr = "reality"
 			} else if tun.Engine == "wattun" {
 				baseTr = "tcp"
 			} else {
@@ -416,8 +420,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-			wtUpdPort := tun.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(tun.Transport); return c }())
-			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && ((tun.Engine == "mpulse" && mpulseHasIranControlPort(tun.Transport)) || wtUpdPort || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
+			if tun.TunnelPort > 0 && ex.TunnelPort == tun.TunnelPort && tunnelHasIranControlPort(tun.Engine, tun.Transport) {
 				confs = append(confs, fmt.Sprintf("control port %d (active tunnel %q)", tun.TunnelPort, ex.Name))
 			}
 		}
@@ -448,8 +451,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 			liveCheckPorts = append(liveCheckPorts, p)
 		}
 	}
-	wtLivePort := tun.Engine == "wattun" && !wattunIsBareIPCarrier(func() string { c, _, _, _ := normalizeWattunTransport(tun.Transport); return c }())
-	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && ((tun.Engine == "mpulse" && mpulseHasIranControlPort(tun.Transport)) || wtLivePort || tun.Engine == "backhaul" || tun.Engine == "rathole" || tun.Engine == "paqet" || tun.Engine == "gost" || tun.Engine == "vxlan") {
+	if tun.TunnelPort > 0 && !selfOwned[tun.TunnelPort] && tunnelHasIranControlPort(tun.Engine, tun.Transport) {
 		liveCheckPorts = append(liveCheckPorts, tun.TunnelPort)
 	}
 	if len(liveCheckPorts) > 0 {
@@ -498,12 +500,12 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 	}
 	iranCmd, forCmd := buildTunnelDeployScripts(tun, iranSrv, forSrv, ports, h.panelInstanceID())
 	var rIran, rFor sshclient.Result
-	if tun.Engine == "gost" || tun.Engine == "paqet" || (tun.Engine == "mpulse" && mpulseIsDirect(tun)) || (tun.Engine == "wattun" && !wattunIsReverse(tun)) {
+	if tunnelNeedsForeignFirst(tun) {
 		rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
 		if rFor.Err == nil {
 			rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		}
-	} else if tun.Engine == "mpulse" || tun.Engine == "rathole" || tun.Engine == "backhaul" || (tun.Engine == "wattun" && wattunIsReverse(tun)) {
+	} else if tunnelNeedsIranFirst(tun) {
 		rIran = h.runOnServer(iranSrv, iranCmd, 45*time.Second)
 		if rIran.Err == nil {
 			rFor = h.runOnServer(forSrv, forCmd, 45*time.Second)
@@ -598,12 +600,12 @@ func storePendingTunRollback(tok string, prev, applied db.Tunnel, h *Handler) {
 				if needClean {
 					h.cleanupTunnelOnServers(saved.ID, 15*time.Second, irS, frS)
 				}
-				if saved.Engine == "gost" || saved.Engine == "paqet" || (saved.Engine == "mpulse" && mpulseIsDirect(&saved)) || (saved.Engine == "wattun" && !wattunIsReverse(&saved)) {
+				if tunnelNeedsForeignFirst(&saved) {
 					rF := h.runOnServer(frS, fc, 45*time.Second)
 					if rF.Err == nil {
 						_ = h.runOnServer(irS, ic, 45*time.Second)
 					}
-				} else if saved.Engine == "mpulse" || saved.Engine == "rathole" || saved.Engine == "backhaul" || (saved.Engine == "wattun" && wattunIsReverse(&saved)) {
+				} else if tunnelNeedsIranFirst(&saved) {
 					rI := h.runOnServer(irS, ic, 45*time.Second)
 					if rI.Err == nil {
 						_ = h.runOnServer(frS, fc, 45*time.Second)
@@ -659,6 +661,10 @@ func (h *Handler) handleTunnelMetrics(w http.ResponseWriter, r *http.Request) {
 		targetHost = forSrv.Host
 		if tun.Engine == "mpulse" && mpulseIsKernelTransport(tun.Transport) {
 			targetHost = mpulseFirstExitVIP(tun.Token, tun.ID)
+		} else if tun.Engine == "backpack" && normalizeBackPackTransport(tun.Transport).HasIface {
+			_, targetHost = backpackTunnelIPs(tun.ID, normalizeBackPackTransport(tun.Transport).Mode)
+		} else if tun.Engine == "eztunnel" && normalizeEZTunnelTransport(tun.Transport).IsTun {
+			_, targetHost = eztunnelTunIPs(tun.ID)
 		} else if tun.Engine == "gre" || tun.Engine == "ip6gre" || tun.Engine == "ipip" || tun.Engine == "vxlan" {
 			sub := strings.TrimSpace(tun.Subnet)
 			if sub == "" {

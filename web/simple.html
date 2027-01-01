@@ -928,11 +928,17 @@ body[data-theme="light"] .wa-pill[class*="eng-"] {
   background: color-mix(in srgb, var(--tc) 15%, #ffffff);
 }
 .eng-mpulse-direct { --tc-d: #38A3FF; --tc-l: #0052CC; }
-.eng-mpulse-gaming { --tc-d: #818CF8; --tc-l: #4338CA; }
 .eng-mpulse-rev,
 .eng-mpulse { --tc-d: #FACC15; --tc-l: #A16207; }
-.eng-mpulse-mux { --tc-d: #FF4D6D; --tc-l: #DC143C; }
+.eng-backpack-direct { --tc-d: #10B981; --tc-l: #047857; }
+.eng-backpack-rev,
+.eng-backpack { --tc-d: #34D399; --tc-l: #065F46; }
+.eng-eztunnel-direct { --tc-d: #C084FC; --tc-l: #7E22CE; }
+.eng-eztunnel-rev,
+.eng-eztunnel { --tc-d: #E879F9; --tc-l: #A21CAF; }
+.eng-wattun-direct,
 .eng-wattun { --tc-d: #38BDF8; --tc-l: #0369A1; }
+.eng-wattun-rev { --tc-d: #818CF8; --tc-l: #4338CA; }
 .eng-backhaul { --tc-d: #FB923C; --tc-l: #C2410C; }
 .eng-rathole { --tc-d: #E2E8F0; --tc-l: #1E293B; }
 .eng-paqet { --tc-d: #FDE047; --tc-l: #854D0E; }
@@ -2299,6 +2305,10 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
               <button type="button" class="wa-chip" id="wsm-m-man" onclick="waSetSmartPickMode('manual')" data-i="smt_manual_pick">انتخاب دستی</button>
             </div>
             <div id="wsm-man-grid" class="hidden" style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.73rem;">
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>BackPack Stealth</span><input type="checkbox" class="wsm-mc" data-eng="backpack" data-tr="stealth" data-ipm="auto" data-lbl="BackPack Stealth" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>BackPack L3-PCK</span><input type="checkbox" class="wsm-mc" data-eng="backpack" data-tr="l3-pck" data-ipm="v4" data-lbl="BackPack L3-PCK"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>EZTunnel REALITY</span><input type="checkbox" class="wsm-mc" data-eng="eztunnel" data-tr="reality" data-ipm="auto" data-lbl="EZTunnel REALITY" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>EZTunnel REALITY-Dir</span><input type="checkbox" class="wsm-mc" data-eng="eztunnel" data-tr="reality-dir" data-ipm="auto" data-lbl="EZTunnel REALITY Direct"></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>WatTunnel TCP</span><input type="checkbox" class="wsm-mc" data-eng="wattun" data-tr="tcp" data-ipm="auto" data-lbl="WatTunnel TCP Pool" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>WatTunnel TLS</span><input type="checkbox" class="wsm-mc" data-eng="wattun" data-tr="tls" data-ipm="auto" data-lbl="WatTunnel TLS" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>WatTunnel WSS</span><input type="checkbox" class="wsm-mc" data-eng="wattun" data-tr="wss" data-ipm="auto" data-lbl="WatTunnel WSS"></label>
@@ -2405,53 +2415,51 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
               <span style="font-size:.75rem; font-weight:700;" data-i="bn_add_v6">افزودن تست IPv6 (+ IPv6) برای پروتکل‌های انتخابی</span>
               <input type="checkbox" id="wb-add-v6" onchange="waUpdateBenchSelCount()">
             </label>
-            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">WatTunnel (Multi-Conn · Anti-DPI)</div>
+            <div style="font-size:.7rem; font-weight:800; color:#38A3FF; margin:6px 0 4px;" data-i="mp_cat_direct">MPulse Direct</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TCP Pool</span><input type="checkbox" class="wb-cand" value="wattun:tcp:v4:ip:WatTunnel TCP Pool" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TLS Stealth</span><input type="checkbox" class="wb-cand" value="wattun:tls:v4:ip:WatTunnel TLS Stealth" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>WSS</span><input type="checkbox" class="wb-cand" value="wattun:wss:v4:ip:WatTunnel WSS" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>UDP-Hop</span><input type="checkbox" class="wb-cand" value="wattun:udp-hop:v4:ip:WatTunnel UDP-Hop" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TCP-Rev</span><input type="checkbox" class="wb-cand" value="wattun:tcp-rev:v4:ip:WatTunnel TCP-Rev" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TLS-Rev</span><input type="checkbox" class="wb-cand" value="wattun:tls-rev:v4:ip:WatTunnel TLS-Rev" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>HTTP/2</span><input type="checkbox" class="wb-cand" value="wattun:h2:v4:ip:WatTunnel HTTP/2" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>ICMP</span><input type="checkbox" class="wb-cand" value="wattun:icmp:v4:ip:WatTunnel ICMP" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MGRE (Kernel)</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-l3:v4:ip:MGRE (Direct 8-vIP)" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS Direct</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-mtls:v4:ip:MTLS (Direct BBR)" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality Direct</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-reality-dir:v4:ip:MReality Direct" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MGRPC Direct</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-grpc:v4:ip:MGRPC Direct" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXLAN (Kernel)</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-mesh:v4:ip:MXLAN (Direct 8-vIP)" onchange="waUpdateBenchSelCount()"></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:#c084fc; margin:6px 0 4px;" data-i="mp_cat_direct">MPulse Direct</div>
+            <div style="font-size:.7rem; font-weight:800; color:#FACC15; margin:6px 0 4px;" data-i="mp_cat_rev">MPulse Reverse</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#1 MGRE</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-l3:v4:ip:MGRE (Direct 8-vIP)" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#2 MTLS</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-mtls:v4:ip:MTLS (Direct BBR)" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#3 MXLAN</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-mesh:v4:ip:MXLAN (Direct 8-vIP)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-reality:v4:ip:MReality (Reverse BBR)" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MReality-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-realitymux:v4:ip:MReality-MUX (BBR)" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttps:v4:ip:MXHTTPS (Reverse BBR)" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MXHTTPS-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttpsmux:v4:ip:MXHTTPS-MUX (BBR)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTLS-Rev</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-tls:v4:ip:MTLS-Rev (Reverse BBR)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MKCP (FEC)</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-kcp:v4:ip:MKCP (Reverse FEC)" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MHybrid (Gaming)</span><input type="checkbox" class="wb-cand" value="mpulse:hybrid:v4:ip:MHybrid (Gaming)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MUDPMux</span><input type="checkbox" class="wb-cand" value="mpulse:udpmux:v4:ip:MUDPMux (KCP+smux)" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MUDPSMux (FEC)</span><input type="checkbox" class="wb-cand" value="mpulse:udpsmux:v4:ip:MUDPSMux (FEC+Pad)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>MTCP-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:tcp-mux:v4:ip:MTCP-MUX (BBR)" onchange="waUpdateBenchSelCount()"></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:#818cf8; margin:6px 0 4px;" data-i="mp_cat_gaming_sub">MPulse Gaming (UDP + Low Ping)</div>
+            <div style="font-size:.7rem; font-weight:800; color:#10B981; margin:6px 0 4px;">BackPack (Direct &amp; Reverse)</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#1 MHybrid</span><input type="checkbox" class="wb-cand" value="mpulse:hybrid:v4:ip:MHybrid (Gaming)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#2 UDP-Game</span><input type="checkbox" class="wb-cand" value="mpulse:udp-game:v4:ip:UDP-Game (Multi-Lane FEC)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#3 MUDPSMux</span><input type="checkbox" class="wb-cand" value="mpulse:udpsmux:v4:ip:MUDPSMux (FEC+Pad)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#4 MUDP</span><input type="checkbox" class="wb-cand" value="mpulse:udp:v4:ip:MUDP (Raw UDP Only)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#5 MUDP-Rev</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-udp:v4:ip:MUDP-Rev (Gaming UDP)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>L3-PCK (Direct)</span><input type="checkbox" class="wb-cand" value="backpack:l3-pck:v4:ip:BackPack L3-PCK Direct" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>Stealth (Rev)</span><input type="checkbox" class="wb-cand" value="backpack:stealth:v4:ip:BackPack Stealth Rev" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>Stealth+ (Rev)</span><input type="checkbox" class="wb-cand" value="backpack:tcpmux-stealth+:v4:ip:BackPack TCPMUX Stealth+" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>KCP+FEC (Rev)</span><input type="checkbox" class="wb-cand" value="backpack:kcp:v4:ip:BackPack KCP+FEC Rev" onchange="waUpdateBenchSelCount()"></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:#e056b8; margin:6px 0 4px;" data-i="mp_cat_rev">MPulse Reverse</div>
+            <div style="font-size:.7rem; font-weight:800; color:#C084FC; margin:6px 0 4px;">EZTunnel (Direct &amp; Reverse)</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#1 MReality</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-reality:v4:ip:MReality (Reverse BBR)" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#2 MXHTTPS</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttps:v4:ip:MXHTTPS (Reverse BBR)" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#3 MTLS-Rev</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-tls:v4:ip:MTLS-Rev (Reverse BBR)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#4 MKCP</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-kcp:v4:ip:MKCP (Reverse FEC)" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#5 MXHTTP</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttp:v4:ip:MXHTTP (Reverse BBR)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#6 MTCP-Direct</span><input type="checkbox" class="wb-cand" value="mpulse:tcp-direct:v4:ip:MTCP-Direct (Low Ping)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#7 MSplice</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-splice:v4:ip:MSplice (Zero-Copy)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>REALITY (Direct)</span><input type="checkbox" class="wb-cand" value="eztunnel:reality-dir:v4:ip:EZTunnel REALITY Direct" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>REALITY (Rev)</span><input type="checkbox" class="wb-cand" value="eztunnel:reality:v4:ip:EZTunnel REALITY Rev" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>XHTTPS (Rev)</span><input type="checkbox" class="wb-cand" value="eztunnel:xhttps:v4:ip:EZTunnel XHTTPS Rev" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>gRPC (Direct)</span><input type="checkbox" class="wb-cand" value="eztunnel:grpc-dir:v4:ip:EZTunnel gRPC Direct" onchange="waUpdateBenchSelCount()"></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:#c4284e; margin:6px 0 4px;" data-i="mp_cat_mux">MPulse MUX</div>
+            <div style="font-size:.7rem; font-weight:800; color:#38BDF8; margin:6px 0 4px;">WatTunnel (Direct &amp; Reverse)</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#1 MReality-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-realitymux:v4:ip:MReality-MUX (BBR)" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#2 MXHTTPS-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttpsmux:v4:ip:MXHTTPS-MUX (BBR)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#3 MTLS-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-tlsmux:v4:ip:MTLS-MUX (BBR)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#4 MUDPMux</span><input type="checkbox" class="wb-cand" value="mpulse:udpmux:v4:ip:MUDPMux (KCP+smux)" onchange="waUpdateBenchSelCount()" checked></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#5 MKCP-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-kcpmux:v4:ip:MKCP-MUX (8-Lane)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#6 MXHTTP-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:pulse-xhttpmux:v4:ip:MXHTTP-MUX (BBR)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#7 MTCP-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:tcp-mux:v4:ip:MTCP-MUX (BBR)" onchange="waUpdateBenchSelCount()"></label>
-              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>#8 TLS-MUX</span><input type="checkbox" class="wb-cand" value="mpulse:tls-mux:v4:ip:TLS-MUX (Stealth)" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TCP Pool (Dir)</span><input type="checkbox" class="wb-cand" value="wattun:tcp:v4:ip:WatTunnel TCP Pool" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TLS Stealth (Dir)</span><input type="checkbox" class="wb-cand" value="wattun:tls:v4:ip:WatTunnel TLS Stealth" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>WSS (Dir)</span><input type="checkbox" class="wb-cand" value="wattun:wss:v4:ip:WatTunnel WSS" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>UDP-Hop (Dir)</span><input type="checkbox" class="wb-cand" value="wattun:udp-hop:v4:ip:WatTunnel UDP-Hop" onchange="waUpdateBenchSelCount()"></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TCP-Rev (Rev)</span><input type="checkbox" class="wb-cand" value="wattun:tcp-rev:v4:ip:WatTunnel TCP-Rev" onchange="waUpdateBenchSelCount()" checked></label>
+              <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TLS-Rev (Rev)</span><input type="checkbox" class="wb-cand" value="wattun:tls-rev:v4:ip:WatTunnel TLS-Rev" onchange="waUpdateBenchSelCount()"></label>
             </div>
-            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">Backhaul (Official Core)</div>
+            <div style="font-size:.7rem; font-weight:800; color:var(--accent); margin:6px 0 4px;">Backhaul Reverse</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:.72rem; margin-bottom:7px;">
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TCP</span><input type="checkbox" class="wb-cand" value="backhaul:tcp:v4:ip:Backhaul TCP" onchange="waUpdateBenchSelCount()" checked></label>
               <label class="wa-check-row" style="padding:5px 7px; margin:0;"><span>TCPMUX</span><input type="checkbox" class="wb-cand" value="backhaul:tcpmux:v4:ip:Backhaul TCPMUX" onchange="waUpdateBenchSelCount()" checked></label>
@@ -3374,15 +3382,27 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       <div class="wa-field" id="mt-eng-wrap">
         <label data-i="tun_eng">موتور</label>
         <select id="mt-eng" class="wa-sel" onchange="waOnTunEngChange()">
-          <option value="mpulse_direct" data-i="mp_cat_direct">MPulse Direct</option>
-          <option value="mpulse_gaming" data-i="mp_cat_gaming">MPulse Gaming</option>
-          <option value="mpulse_rev" selected data-i="mp_cat_rev">MPulse Reverse</option>
-          <option value="mpulse_mux" data-i="mp_cat_mux">MPulse MUX</option>
-          <option disabled data-sep="1">──────────</option>
-          <option value="wattun">WatTunnel</option>
-          <option value="backhaul">Backhaul</option>
-          <option value="rathole">Rathole</option>
-          <option value="paqet">Paqet</option>
+          <optgroup label="MPulse">
+            <option value="mpulse_direct" data-i="mp_cat_direct">MPulse Direct</option>
+            <option value="mpulse_rev" selected data-i="mp_cat_rev">MPulse Reverse</option>
+          </optgroup>
+          <optgroup label="BackPack">
+            <option value="backpack_direct" data-i="bp_cat_direct">BackPack Direct</option>
+            <option value="backpack_rev" data-i="bp_cat_rev">BackPack Reverse</option>
+          </optgroup>
+          <optgroup label="EZTunnel">
+            <option value="eztunnel_direct" data-i="ez_cat_direct">EZTunnel Direct</option>
+            <option value="eztunnel_rev" data-i="ez_cat_rev">EZTunnel Reverse</option>
+          </optgroup>
+          <optgroup label="WatTunnel">
+            <option value="wattun_direct" data-i="wt_cat_direct">WatTunnel Direct</option>
+            <option value="wattun_rev" data-i="wt_cat_rev">WatTunnel Reverse</option>
+          </optgroup>
+          <optgroup label="Other Engines">
+            <option value="backhaul" data-i="bh_cat_rev">Backhaul Reverse</option>
+            <option value="rathole" data-i="rh_cat_rev">Rathole Reverse</option>
+            <option value="paqet" data-i="pq_cat_dir">Paqet Direct (KCP)</option>
+          </optgroup>
         </select>
       </div>
       <div class="wa-field hidden" id="mt-smt-cnt-wrap"><label data-i="smt_cnt">تعداد موتورهای تست</label>
@@ -4326,7 +4346,11 @@ const I18N = {
     tun_mode_mh: 'چندهاپ (Multi-Hop)', tun_relay: 'سرور میانی (Relay)', tun_ipmode: 'حالت IP', tun_preset: 'پریست عملکرد',
     mon_imp_title: 'ایمپورت گروهی مانیتورها', mon_imp_kind: 'منبع', mon_imp_port: 'پورت سفارشی (اختیاری)',
     sb_push_title: 'ارسال فایل به سرور', sb_dest: 'مسیر مقصد روی سرور', sb_push_btn: 'ارسال فایل',
-    mp_cat_direct: 'پالس مستقیم (MPulse Direct)', mp_cat_gaming: 'پالس گیمینگ (MPulse Gaming)', mp_cat_gaming_sub: 'پالس گیمینگ (MPulse Gaming — UDP + Low Ping)', mp_cat_rev: 'پالس ریورس (MPulse Reverse)', mp_cat_mux: 'پالس ماکس (MPulse MUX)'
+    mp_cat_direct: 'پالس مستقیم (MPulse Direct)', mp_cat_rev: 'پالس ریورس (MPulse Reverse)',
+    bp_cat_direct: 'بک‌پک مستقیم (BackPack Direct)', bp_cat_rev: 'بک‌پک ریورس (BackPack Reverse)',
+    ez_cat_direct: 'ای‌زی‌تانل مستقیم (EZTunnel Direct)', ez_cat_rev: 'ای‌زی‌تانل ریورس (EZTunnel Reverse)',
+    wt_cat_direct: 'وات‌تانل مستقیم (WatTunnel Direct)', wt_cat_rev: 'وات‌تانل ریورس (WatTunnel Reverse)',
+    bh_cat_rev: 'بک‌هال ریورس (Backhaul Reverse)', rh_cat_rev: 'رت‌هول ریورس (Rathole Reverse)', pq_cat_dir: 'پاکت مستقیم (Paqet Direct)'
   },
   en: {
     t_overview: 'Overview', t_servers: 'Servers', t_tunnels: 'Tunnels', t_monitors: 'Monitors',
@@ -4426,7 +4450,11 @@ const I18N = {
     tun_mode_mh: 'Multi-Hop (3-Server)', tun_relay: 'Relay Server', tun_ipmode: 'IP Mode', tun_preset: 'Performance Preset',
     mon_imp_title: 'Bulk Import Monitors', mon_imp_kind: 'Source', mon_imp_port: 'Custom Port (optional)',
     sb_push_title: 'Push File to Server', sb_dest: 'Remote Destination Path', sb_push_btn: 'Push File',
-    mp_cat_direct: 'MPulse Direct', mp_cat_gaming: 'MPulse Gaming', mp_cat_gaming_sub: 'MPulse Gaming (UDP + Low Ping)', mp_cat_rev: 'MPulse Reverse', mp_cat_mux: 'MPulse MUX'
+    mp_cat_direct: 'MPulse Direct', mp_cat_rev: 'MPulse Reverse',
+    bp_cat_direct: 'BackPack Direct', bp_cat_rev: 'BackPack Reverse',
+    ez_cat_direct: 'EZTunnel Direct', ez_cat_rev: 'EZTunnel Reverse',
+    wt_cat_direct: 'WatTunnel Direct', wt_cat_rev: 'WatTunnel Reverse',
+    bh_cat_rev: 'Backhaul Reverse', rh_cat_rev: 'Rathole Reverse', pq_cat_dir: 'Paqet Direct (KCP)'
   }
 };
 
@@ -5539,6 +5567,8 @@ async function waScanSrvSetup() {
   }
   const specs = [
     { key: 'mpulse', apiKey: 'mpulse', lbl: 'MPulse (Native)', rem: true },
+    { key: 'backpack', apiKey: 'backpack', lbl: 'BackPack', rem: true },
+    { key: 'eztunnel', apiKey: 'eztunnel', lbl: 'EZTunnel', rem: true },
     { key: 'wattun', apiKey: 'wattun', lbl: 'WatTunnel', rem: true },
     { key: 'backhaul', apiKey: 'bh', lbl: 'Backhaul', rem: true },
     { key: 'rathole', apiKey: 'rathole', lbl: 'Rathole', rem: true },
@@ -5619,7 +5649,7 @@ async function waCleanSrvCores() {
   toast(lang === 'fa' ? 'در حال پاک‌سازی هسته‌ها...' : 'Cleaning core binaries...');
   const r = await api(`api/servers/${srvId}/setup/run`, 'POST', {
     action: 'uninstall_cores',
-    engines: ['mpulse', 'wattun', 'bh', 'xray', 'rathole', 'paqet']
+    engines: ['mpulse', 'backpack', 'eztunnel', 'wattun', 'bh', 'xray', 'rathole', 'paqet']
   }, 60000).catch(() => null);
   if (r && r.ok) {
     toast(lang === 'fa' ? 'هسته‌ها با موفقیت پاک شدند' : 'Cores removed');
@@ -6621,16 +6651,49 @@ async function waResetTunnelTraffic(id, btn) {
 }
 function waMpCat(tr, ex) {
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
-  if (['hybrid', 'udp-game', 'udpsmux', 'udp', 'pulse-udp', 'mhybrid', 'mudp'].includes(t)) return 'mpulse_gaming';
+  if (t.endsWith('-rev')) return 'mpulse_rev';
+  if (t.endsWith('-dir') || t.endsWith('-direct')) return 'mpulse_direct';
   if (['pulse-ipip', 'pulse-l3', 'pulse-mesh', 'pulse-mtls', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'mxlan', 'mtls', 'mgrpc', 'mws', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
-  if (['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'udpmux', 'tcp-mux', 'tls-mux'].includes(t) || t.endsWith('mux')) return 'mpulse_mux';
-  if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
   return 'mpulse_rev';
+}
+function waBpCat(tr) {
+  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  if (t.startsWith('l3-') || t.startsWith('kernel-') || t === 'awg' || t === 'amneziawg' || t === 'bp-awg' || t.endsWith('-dir') || t.endsWith('-direct')) return 'backpack_direct';
+  return 'backpack_rev';
+}
+function waEzCat(tr) {
+  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  if (t.endsWith('-dir') || t.endsWith('-direct') || ['raw-tls', 'fec-raw', 'fec-raw-gaming', 'icmp', 'raw-tun', 'tun'].includes(t)) return 'eztunnel_direct';
+  return 'eztunnel_rev';
+}
+function waWtCat(tr, ex) {
+  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  if (t.endsWith('-rev') || (ex && ex.wat_reverse)) return 'wattun_rev';
+  return 'wattun_direct';
+}
+function waCanonicalEng(uiEng) {
+  const u = String(uiEng || '').toLowerCase();
+  if (u.startsWith('mpulse_')) return 'mpulse';
+  if (u.startsWith('backpack_')) return 'backpack';
+  if (u.startsWith('eztunnel_')) return 'eztunnel';
+  if (u.startsWith('wattun_')) return 'wattun';
+  if (u === 'backhaul_mux' || u === 'backhaul_rev') return 'backhaul';
+  if (u === 'rathole_rev') return 'rathole';
+  return u;
+}
+function waUiEngCat(eng, tr, ex) {
+  const e = String(eng || '').toLowerCase();
+  if (e === 'mpulse') return waMpCat(tr, ex);
+  if (e === 'backpack') return waBpCat(tr);
+  if (e === 'eztunnel') return waEzCat(tr);
+  if (e === 'wattun') return waWtCat(tr, ex);
+  if (e === 'ip6gre') return 'gre';
+  return e;
 }
 function waEngKey(eng, tr, ex) {
   const e = String(eng || '').toLowerCase();
-  if (e === 'mpulse') {
-    return waMpCat(tr, ex).replace('_', '-');
+  if (e === 'mpulse' || e === 'backpack' || e === 'eztunnel' || e === 'wattun') {
+    return waUiEngCat(e, tr, ex).replace('_', '-');
   }
   return e || 'backhaul';
 }
@@ -6660,8 +6723,12 @@ const WA_TUN_COLORS = {
   'paqet:kcp': ['#FDE047', '#854D0E'],
   'gost:grpc': ['#A3E635', '#4D7C0F'], 'gost:mtls': ['#BEF264', '#3F6212'], 'gost:mwss': ['#84CC16', '#365314'],
   'gost:quic': ['#D9F99D', '#65A30D'], 'gost:tls': ['#93C572', '#4F7942'], 'gost:wss': ['#86EFAC', '#166534'],
-  'mpulse-direct': ['#38A3FF', '#0052CC'], 'mpulse-gaming': ['#818CF8', '#4338CA'], 'mpulse-rev': ['#FACC15', '#A16207'], 'mpulse-mux': ['#FF4D6D', '#DC143C'],
-  mpulse: ['#FACC15', '#A16207'], wattun: ['#38BDF8', '#0369A1'], backhaul: ['#FB923C', '#C2410C'], rathole: ['#E2E8F0', '#1E293B'],
+  'mpulse-direct': ['#38A3FF', '#0052CC'], 'mpulse-rev': ['#FACC15', '#A16207'],
+  'backpack-direct': ['#10B981', '#047857'], 'backpack-rev': ['#34D399', '#065F46'],
+  'eztunnel-direct': ['#C084FC', '#7E22CE'], 'eztunnel-rev': ['#E879F9', '#A21CAF'],
+  'wattun-direct': ['#38BDF8', '#0369A1'], 'wattun-rev': ['#818CF8', '#4338CA'],
+  mpulse: ['#FACC15', '#A16207'], backpack: ['#10B981', '#047857'], eztunnel: ['#C084FC', '#7E22CE'],
+  wattun: ['#38BDF8', '#0369A1'], backhaul: ['#FB923C', '#C2410C'], rathole: ['#E2E8F0', '#1E293B'],
   paqet: ['#FDE047', '#854D0E'], gost: ['#A3E635', '#4D7C0F'], gre: ['#94A3B8', '#475569'], ip6gre: ['#CBD5E1', '#334155'],
   vxlan: ['#A1A1AA', '#52525B'], ipip: ['#D6D3D1', '#57534E'], wireguard: ['#FB7185', '#881337']
 };
@@ -6680,6 +6747,14 @@ function waEngShortLbl(eng, tr) {
       'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'TLS-MUX'
     };
     return mpNames[t] || (t ? ('M' + t.replace(/^pulse-/, '').toUpperCase()) : 'MPULSE');
+  }
+  if (e === 'backpack') {
+    const trDisp = (t && t !== 'raw') ? t.toUpperCase() : 'STEALTH';
+    return 'BP:' + trDisp;
+  }
+  if (e === 'eztunnel') {
+    const trDisp = (t && t !== 'raw') ? t.toUpperCase() : 'REALITY';
+    return 'EZ:' + trDisp;
   }
   const trDisp = (t && t !== 'raw') ? (t === 'websocket' ? 'WS' : t.toUpperCase()) : '';
   return e.toUpperCase() + (trDisp && ['backhaul', 'wattun', 'gost'].includes(e) ? ':' + trDisp : '');
@@ -6910,25 +6985,171 @@ async function waConfirmTunnelEdit() {
 function waOnTunEngChange() {
   const eng = $('mt-eng').value;
   const map = {
-    mpulse_direct: [['pulse-ipip','#1 MIPIP (Kernel IPIP · IPsec)'],['pulse-l3','#2 MGRE (Kernel GRE · IPsec)'],['pulse-mtls','#3 MTLS (Direct TLS 1.3 · BBR)'],['pulse-mesh','#4 MXLAN (Kernel VXLAN · IPsec)'],['pulse-grpc','#5 MGRPC (HTTP/2 · uTLS)'],['pulse-ws','#6 MWS (WebSocket · uTLS)'],['pulse-stealth','#7 MStealth (X25519)'],['pulse-dns','#8 MDNS (DNS Rescue)'],['pulse-icmp','#9 MICMP (ICMP Rescue)']],
-    mpulse_gaming: [['hybrid','#1 MHybrid (Gaming UDP + TCP)'],['udp-game','#2 UDP-Game (Multi-Lane FEC)'],['udpsmux','#3 MUDPSMux (KCP+FEC+Pad)'],['udp','#4 MUDP (Raw UDP Only)'],['pulse-udp','#5 MUDP-Rev (Reverse UDP)']],
-    mpulse_rev: [['pulse-reality','#1 MReality'],['pulse-xhttps','#2 MXHTTPS'],['pulse-tls','#3 MTLS-Rev'],['pulse-kcp','#4 MKCP'],['pulse-xhttp','#5 MXHTTP'],['tcp-direct','#6 MTCP-Direct'],['pulse-splice','#7 MSplice']],
-    mpulse_mux: [['pulse-realitymux','#1 MReality-MUX'],['pulse-xhttpsmux','#2 MXHTTPS-MUX'],['pulse-tlsmux','#3 MTLS-MUX'],['udpmux','#4 MUDPMux'],['pulse-kcpmux','#5 MKCP-MUX'],['pulse-xhttpmux','#6 MXHTTP-MUX'],['tcp-mux','#7 MTCP-MUX'],['tls-mux','#8 TLS-MUX']],
-    wattun: [['tls','#1 TLS Stealth'],['tcp','#2 TCP Pool'],['wss','#3 WSS'],['h2','#4 HTTP/2'],['grpc','#5 gRPC'],['tls-rev','#6 TLS Reverse'],['tcp-rev','#7 TCP Reverse'],['wss-rev','#8 WSS Reverse'],['udp-hop','#9 UDP-Hop'],['udp','#10 UDP'],['udp-dns','#11 UDP-DNS'],['ws','#12 WS'],['icmp','#13 ICMP'],['tls+udp','#14 Bond TLS+UDP'],['tcp+udp','#15 Bond TCP+UDP']],
-    backhaul: [['tcp','TCP'],['tcpmux','TCPMUX'],['ws','WS'],['wsmux','WSMUX'],['wss','WSS'],['wssmux','WSSMUX'],['udp','UDP']],
-    paqet: [['kcp','KCP']],
-    rathole: [['noise','Noise'],['tcp','TCP'],['tls','TLS'],['websocket','WebSocket']],
+    mpulse_direct: [
+      ['pulse-ipip', 'MIPIP (Kernel IPIP · IPsec)'],
+      ['pulse-l3', 'MGRE (Kernel GRE · IPsec)'],
+      ['pulse-mesh', 'MXLAN (Kernel VXLAN · IPsec)'],
+      ['pulse-mtls', 'MTLS Direct (TLS 1.3 · BBR)'],
+      ['pulse-reality-dir', 'MReality Direct (TLS 1.3 · Anti-DPI)'],
+      ['pulse-realitymux-dir', 'MReality-MUX Direct (Multi-Lane)'],
+      ['pulse-xhttps-dir', 'MXHTTPS Direct (Zero-Copy)'],
+      ['pulse-xhttpsmux-dir', 'MXHTTPS-MUX Direct (Multi-Lane)'],
+      ['pulse-grpc', 'MGRPC Direct (HTTP/2 · uTLS)'],
+      ['pulse-ws', 'MWS Direct (WebSocket · uTLS)'],
+      ['pulse-stealth', 'MStealth Direct (X25519 AEAD)'],
+      ['pulse-kcp-dir', 'MKCP Direct (FEC · BBR)'],
+      ['pulse-kcpmux-dir', 'MKCP-MUX Direct (Multi-Lane FEC)'],
+      ['hybrid-dir', 'MHybrid Direct (Gaming UDP + TCP)'],
+      ['udpsmux-dir', 'MUDPSMux Direct (KCP + FEC + Pad)'],
+      ['udpmux-dir', 'MUDPMux Direct (KCP + smux)'],
+      ['pulse-dns', 'MDNS Direct (DNS Rescue)'],
+      ['pulse-icmp', 'MICMP Direct (ICMP Rescue)']
+    ],
+    mpulse_rev: [
+      ['pulse-reality', 'MReality Reverse (TLS 1.3 · Anti-DPI)'],
+      ['pulse-realitymux', 'MReality-MUX Reverse (Multi-Lane)'],
+      ['pulse-xhttps', 'MXHTTPS Reverse (Zero-Copy)'],
+      ['pulse-xhttpsmux', 'MXHTTPS-MUX Reverse (Multi-Lane)'],
+      ['pulse-tls', 'MTLS Reverse (TLS 1.3 · BBR)'],
+      ['pulse-tlsmux', 'MTLS-MUX Reverse (Multi-Lane)'],
+      ['pulse-grpc-rev', 'MGRPC Reverse (HTTP/2 · uTLS)'],
+      ['pulse-ws-rev', 'MWS Reverse (WebSocket · uTLS)'],
+      ['pulse-stealth-rev', 'MStealth Reverse (X25519 AEAD)'],
+      ['pulse-xhttp', 'MXHTTP Reverse (HTTP/1.1)'],
+      ['pulse-xhttpmux', 'MXHTTP-MUX Reverse (Multi-Lane)'],
+      ['pulse-kcp', 'MKCP Reverse (FEC · BBR)'],
+      ['pulse-kcpmux', 'MKCP-MUX Reverse (Multi-Lane FEC)'],
+      ['hybrid', 'MHybrid Reverse (Gaming UDP + TCP)'],
+      ['udpsmux', 'MUDPSMux Reverse (KCP + FEC + Pad)'],
+      ['udpmux', 'MUDPMux Reverse (KCP + smux)'],
+      ['udp-game', 'UDP-Game Reverse (Multi-Lane FEC)'],
+      ['pulse-udp', 'MUDP Reverse (Encrypted UDP)'],
+      ['udp', 'MUDP Raw Reverse (UDP Only)'],
+      ['tcp-direct', 'MTCP Reverse (Fast Pool)'],
+      ['tcp-mux', 'MTCP-MUX Reverse (Multi-Lane)'],
+      ['tls-mux', 'TLS-MUX Reverse (Multi-Lane)'],
+      ['pulse-splice', 'MSplice Reverse (Zero-Copy)'],
+      ['pulse-dns-rev', 'MDNS Reverse (DNS Rescue)'],
+      ['pulse-icmp-rev', 'MICMP Reverse (ICMP Rescue)']
+    ],
+    backpack_direct: [
+      ['l3-pck', 'L3-PCK (Paqet Direct Port-Forward)'],
+      ['l3-sni', 'L3-SNI (TLS SNI Stealth TUN)'],
+      ['awg', 'AmneziaWG (Obfuscated WireGuard TUN)'],
+      ['l3-gre', 'L3-GRE / IP6GRE (Kernel GRE)'],
+      ['kernel-fou-gre', 'Kernel FOU-GRE (UDP Encap GRE)'],
+      ['kernel-gue-ipip', 'Kernel GUE-IPIP (UDP Encap IPIP)'],
+      ['kernel-xgre', 'Kernel xGRE'],
+      ['kernel-ipip', 'Kernel IPIP'],
+      ['l3-xdi', 'L3-xDi (ICMP TUN Rescue)']
+    ],
+    backpack_rev: [
+      ['stealth', 'Stealth (Anti-DPI Reverse)'],
+      ['tcpmux-stealth+', 'TCPMUX + Stealth+ (Splash)'],
+      ['tcpmux-scrap', 'TCPMUX + Scrap (Anti-DPI)'],
+      ['tcpmux-chameleon', 'TCPMUX + Chameleon'],
+      ['tcpmux-tide', 'TCPMUX + Tide'],
+      ['tcpmux-ledger', 'TCPMUX + Ledger'],
+      ['tcpmux-sudoku', 'TCPMUX + Sudoku'],
+      ['tcpmux-stripe', 'TCPMUX + Stripe (Speed)'],
+      ['pck', 'PCK (Paqet Reverse)'],
+      ['kcp', 'KCP + FEC (UDP)'],
+      ['wssmux', 'WSSMUX (TLS + Splash)'],
+      ['wss', 'WSS (TLS + Splash)'],
+      ['tcpmux', 'TCPMUX'],
+      ['tcp', 'TCP'],
+      ['wsmux', 'WSMUX'],
+      ['ws', 'WS'],
+      ['quic', 'QUIC'],
+      ['udp', 'UDP (UDP Only)'],
+      ['xdi', 'xDiRvs (ICMP Reverse Rescue)']
+    ],
+    eztunnel_direct: [
+      ['reality-dir', 'REALITY Direct (uTLS Chrome)'],
+      ['xhttps-dir', 'XHTTPS Direct (TLS + HTTP)'],
+      ['grpc-dir', 'gRPC Direct (HTTP/2 TLS)'],
+      ['http2-dir', 'HTTP/2 Direct (TLS)'],
+      ['wssmux-dir', 'WSSMUX Direct (ManyUsers TLS)'],
+      ['wss-dir', 'WSS Direct (TLS)'],
+      ['https-dir', 'HTTPS Direct (TLS)'],
+      ['tcpmux-dir', 'TCPMUX Direct (ManyUsers)'],
+      ['tcp-dir', 'TCP Direct'],
+      ['tcp-plain-dir', 'TCP-Plain Direct (Zero-Overhead)'],
+      ['parallax-dir', 'Parallax Direct (Stealth Stream)'],
+      ['parallax-pkt-dir', 'Parallax Packet Direct'],
+      ['fec-udp-dir', 'FEC-UDP Direct (Anti-Loss)'],
+      ['srtp-dir', 'SRTP Direct (VoIP Lookalike)'],
+      ['dtls-dir', 'DTLS Direct (DTLS Lookalike)'],
+      ['kcp-dir', 'KCP Direct (Low-Latency UDP)'],
+      ['raw-tls', 'RAW-TLS Direct (Fake ClientHello IPv4)'],
+      ['fec-raw', 'FEC-RAW Direct (Raw IPv4 TCP+FEC)'],
+      ['fec-raw-gaming', 'FEC-RAW Gaming Direct (Raw IPv4)'],
+      ['icmp', 'ICMP Direct (Raw IPv4 Rescue)'],
+      ['raw-tun', 'RAW-TUN Direct (L3 TUN Raw IPv4)'],
+      ['ws-dir', 'WS Direct'],
+      ['xhttp-dir', 'XHTTP Direct']
+    ],
+    eztunnel_rev: [
+      ['reality', 'REALITY Reverse (uTLS Chrome)'],
+      ['xhttps', 'XHTTPS Reverse (TLS + HTTP)'],
+      ['grpc', 'gRPC Reverse (HTTP/2 TLS)'],
+      ['http2', 'HTTP/2 Reverse (TLS)'],
+      ['wssmux', 'WSSMUX Reverse (ManyUsers TLS)'],
+      ['wss', 'WSS Reverse (TLS)'],
+      ['https', 'HTTPS Reverse (TLS)'],
+      ['tcpmux', 'TCPMUX Reverse (ManyUsers)'],
+      ['tcp', 'TCP Reverse'],
+      ['tcp-plain', 'TCP-Plain Reverse'],
+      ['parallax', 'Parallax Reverse (Stealth Stream)'],
+      ['parallax-pkt', 'Parallax Packet Reverse'],
+      ['game', 'GAME Reverse (3-Copy UDP Gaming)'],
+      ['fec-udp', 'FEC-UDP Reverse (Anti-Loss)'],
+      ['srtp', 'SRTP Reverse (VoIP Lookalike)'],
+      ['dtls', 'DTLS Reverse (DTLS Lookalike)'],
+      ['kcp', 'KCP Reverse (Low-Latency UDP)'],
+      ['wsmux', 'WSMUX Reverse'],
+      ['ws', 'WS Reverse'],
+      ['xhttp', 'XHTTP Reverse'],
+      ['http', 'HTTP Reverse']
+    ],
+    wattun_direct: [
+      ['tls', 'TLS Stealth Direct'],
+      ['tcp', 'TCP Pool Direct'],
+      ['wss', 'WSS Direct'],
+      ['h2', 'HTTP/2 Direct'],
+      ['grpc', 'gRPC Direct'],
+      ['udp-hop', 'UDP-Hop Direct'],
+      ['udp', 'UDP Direct'],
+      ['udp-dns', 'UDP-DNS Direct'],
+      ['ws', 'WS Direct'],
+      ['icmp', 'ICMP Direct'],
+      ['tls+udp', 'Bond TLS+UDP Direct'],
+      ['tcp+udp', 'Bond TCP+UDP Direct']
+    ],
+    wattun_rev: [
+      ['tls-rev', 'TLS Reverse'],
+      ['tcp-rev', 'TCP Reverse'],
+      ['wss-rev', 'WSS Reverse'],
+      ['h2-rev', 'HTTP/2 Reverse'],
+      ['grpc-rev', 'gRPC Reverse'],
+      ['ws-rev', 'WS Reverse'],
+      ['udp-rev', 'UDP Reverse']
+    ],
+    backhaul: [['tcpmux','TCPMUX Reverse'],['tcp','TCP Reverse'],['wssmux','WSSMUX Reverse'],['wss','WSS Reverse'],['wsmux','WSMUX Reverse'],['ws','WS Reverse'],['udp','UDP Reverse']],
+    paqet: [['kcp','KCP Direct']],
+    rathole: [['noise','Noise Reverse'],['tcp','TCP Reverse'],['tls','TLS Reverse'],['websocket','WebSocket Reverse']],
   };
   const opts = map[eng] || [['raw','RAW']];
-  const defTr = { mpulse_direct: 'pulse-l3', mpulse_gaming: 'hybrid', mpulse_rev: 'pulse-reality', mpulse_mux: 'pulse-realitymux', wattun: 'tcp', backhaul: 'tcpmux', rathole: 'tcp', paqet: 'kcp' }[eng];
+  const defTr = {
+    mpulse_direct: 'pulse-l3', mpulse_rev: 'pulse-reality',
+    backpack_direct: 'l3-pck', backpack_rev: 'stealth',
+    eztunnel_direct: 'reality-dir', eztunnel_rev: 'reality',
+    wattun_direct: 'tls', wattun_rev: 'tls-rev',
+    backhaul: 'tcpmux', rathole: 'tcp', paqet: 'kcp'
+  }[eng];
   $('mt-tr').innerHTML = opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('');
   if (defTr && opts.some(o => o[0] === defTr)) $('mt-tr').value = defTr;
   $('mt-tr-wrap').style.display = map[eng] ? 'block' : 'none';
-  const isEdit = parseInt(($('mt-id') && $('mt-id').value) || '0', 10) > 0;
-  if ($('mt-preset')) {
-    if (eng === 'mpulse_gaming') $('mt-preset').value = 'gaming';
-    else if (eng.startsWith('mpulse_') && $('mt-preset').value === 'gaming' && !isEdit) $('mt-preset').value = 'balanced';
-  }
   if ($('mt-vip-wrap')) {
     $('mt-vip-wrap').classList.add('hidden');
   }
@@ -7016,9 +7237,7 @@ function waOpenTunnelModal(id) {
     const rawEng = String(t.engine || 'backhaul').toLowerCase();
     const parts = String(t.transport || '').split('@');
     const baseTr = (parts[0] || '').toLowerCase();
-    const uiEng = rawEng === 'mpulse'
-      ? waMpCat(baseTr, ex)
-      : ((rawEng === 'ip6gre') ? 'gre' : rawEng);
+    const uiEng = waUiEngCat(rawEng, baseTr, ex);
     const ipM = parts[1] || (rawEng === 'ip6gre' ? '6to6' : 'v4');
     _waEditTunOrig = { id: +t.id, engine: rawEng === 'ip6gre' ? 'gre' : rawEng, transport: baseTr, ip_mode: ipM };
     $('mt-name').value = t.name || '';
@@ -7232,7 +7451,7 @@ async function waTestTunnelProto() {
     return;
   }
   const rawUiEng = ($('mt-eng') && $('mt-eng').value) || 'backhaul';
-  const eng = (rawUiEng === 'mpulse_direct' || rawUiEng === 'mpulse_gaming' || rawUiEng === 'mpulse_rev' || rawUiEng === 'mpulse_mux') ? 'mpulse' : rawUiEng;
+  const eng = waCanonicalEng(rawUiEng);
   const tr = ($('mt-tr') && $('mt-tr').value) || 'tcp';
   const ipm = ($('mt-ipmode') && $('mt-ipmode').value) || 'v4';
   const protoLbl = eng.toUpperCase() + (tr && tr !== 'raw' ? ':' + tr.toUpperCase() : '') + ' (' + ipm.toUpperCase() + ')';
@@ -7377,11 +7596,10 @@ async function waCreateTunnel() {
   const btn = $('mt-save');
   const testBtn = $('mt-test-btn');
   const rawUiEng = $('mt-eng').value || (_waEditTunOrig ? _waEditTunOrig.engine : '');
-  const selEng = (rawUiEng === 'mpulse_direct' || rawUiEng === 'mpulse_gaming' || rawUiEng === 'mpulse_rev' || rawUiEng === 'mpulse_mux') ? 'mpulse' : rawUiEng;
+  const selEng = waCanonicalEng(rawUiEng);
   if (!selEng) { toast(lang === 'fa' ? 'موتور تانل نامعتبر است' : 'Invalid tunnel engine', true); return; }
   const ipMode = ($('mt-ipmode') && $('mt-ipmode').value) || 'v4';
-  const rawPreset = ($('mt-preset') && $('mt-preset').value) || 'balanced';
-  const preset = rawUiEng === 'mpulse_gaming' ? 'gaming' : ((rawUiEng.startsWith('mpulse_') && rawPreset === 'gaming') ? 'balanced' : rawPreset);
+  const preset = ($('mt-preset') && $('mt-preset').value) || 'balanced';
   const sni = ($('mt-sni') && $('mt-sni').value.trim()) || '';
   const irId = parseInt($('mt-iran').value, 10);
   const frId = parseInt($('mt-for').value, 10);
@@ -7813,9 +8031,9 @@ function waBenchPreset(mode, btnEl) {
     det.querySelectorAll('.wa-chip').forEach(b => b.classList.remove('active'));
     btnEl.classList.add('active');
   }
-  const rec = new Set(['wattun:tcp', 'wattun:tls', 'wattun:wss', 'wattun:tcp-rev', 'wattun:udp-hop', 'mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-tls', 'mpulse:pulse-kcp', 'mpulse:udpmux', 'backhaul:tcp', 'backhaul:tcpmux', 'backhaul:wssmux', 'rathole:tcp']);
-  const revOnly = new Set(['mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-xhttpsmux', 'mpulse:pulse-xhttp', 'mpulse:pulse-xhttpmux', 'mpulse:pulse-tls', 'mpulse:pulse-tlsmux', 'mpulse:pulse-kcp', 'mpulse:pulse-kcpmux', 'mpulse:pulse-splice', 'mpulse:hybrid', 'mpulse:udp', 'mpulse:udpmux', 'mpulse:udpsmux', 'mpulse:pulse-udp', 'mpulse:tls-mux', 'mpulse:tcp-mux', 'mpulse:tcp-direct', 'mpulse:udp-game', 'backhaul:tcp', 'backhaul:tcpmux', 'backhaul:ws', 'backhaul:wsmux', 'backhaul:wss', 'backhaul:wssmux', 'rathole:tcp']);
-  const anti = new Set(['wattun:tls', 'wattun:wss', 'wattun:h2', 'wattun:tls-rev', 'mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-xhttpsmux', 'mpulse:pulse-tls', 'mpulse:pulse-tlsmux', 'backhaul:wss', 'backhaul:wssmux']);
+  const rec = new Set(['backpack:stealth', 'backpack:l3-pck', 'eztunnel:reality', 'eztunnel:reality-dir', 'wattun:tcp', 'wattun:tls', 'wattun:tcp-rev', 'mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-kcp', 'mpulse:udpmux', 'backhaul:tcp', 'backhaul:tcpmux', 'backhaul:wssmux', 'rathole:tcp']);
+  const revOnly = new Set(['backpack:stealth', 'backpack:tcpmux-stealth+', 'backpack:kcp', 'eztunnel:reality', 'eztunnel:xhttps', 'wattun:tcp-rev', 'wattun:tls-rev', 'mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-xhttpsmux', 'mpulse:pulse-xhttp', 'mpulse:pulse-xhttpmux', 'mpulse:pulse-tls', 'mpulse:pulse-tlsmux', 'mpulse:pulse-kcp', 'mpulse:pulse-kcpmux', 'mpulse:pulse-splice', 'mpulse:hybrid', 'mpulse:udp', 'mpulse:udpmux', 'mpulse:udpsmux', 'mpulse:pulse-udp', 'mpulse:tls-mux', 'mpulse:tcp-mux', 'mpulse:tcp-direct', 'mpulse:udp-game', 'backhaul:tcp', 'backhaul:tcpmux', 'backhaul:ws', 'backhaul:wsmux', 'backhaul:wss', 'backhaul:wssmux', 'rathole:tcp']);
+  const anti = new Set(['backpack:stealth', 'backpack:tcpmux-stealth+', 'eztunnel:reality', 'eztunnel:reality-dir', 'eztunnel:xhttps', 'eztunnel:grpc-dir', 'wattun:tls', 'wattun:wss', 'wattun:tls-rev', 'mpulse:pulse-reality', 'mpulse:pulse-realitymux', 'mpulse:pulse-xhttps', 'mpulse:pulse-xhttpsmux', 'mpulse:pulse-tls', 'mpulse:pulse-tlsmux', 'backhaul:wss', 'backhaul:wssmux']);
   document.querySelectorAll('.wb-cand').forEach(el => {
     const p = el.value.split(':');
     const key = p[0] + ':' + p[1];
@@ -7927,7 +8145,7 @@ function waDeployFromBench(eng, tr, ipm) {
   waSetTunCreateMode('manual');
   if ($('wb-iran').value) $('mt-iran').value = $('wb-iran').value;
   if ($('wb-for').value) $('mt-for').value = $('wb-for').value;
-  const uiEngBench = eng === 'mpulse' ? waMpCat(tr, null) : eng;
+  const uiEngBench = waUiEngCat(eng, tr, null);
   $('mt-eng').value = uiEngBench;
   waOnTunEngChange();
   if (tr && $('mt-tr')) $('mt-tr').value = tr;
@@ -9283,7 +9501,7 @@ async function waLoadEnginesTab() {
   const mr = await api('api/setup/bundle-manifest').catch(() => null);
   const mv = (mr && mr.ok) ? (mr.versions || (mr.manifest && mr.manifest.versions) || {}) : {};
   const updAt = (mr && mr.ok) ? (mr.updated_at || (mr.manifest && mr.manifest.updated_at) || '') : '';
-  const keys = [['mpulse','MPulse'],['wattun','WatTunnel'],['backhaul','Backhaul'],['rathole','Rathole'],['paqet','Paqet'],['xray','Xray']];
+  const keys = [['mpulse','MPulse'],['backpack','BackPack'],['eztunnel','EZTunnel'],['wattun','WatTunnel'],['backhaul','Backhaul'],['rathole','Rathole'],['paqet','Paqet'],['xray','Xray']];
   if ($('weng-man-ver')) $('weng-man-ver').textContent = updAt ? String(updAt).slice(0, 10) : (mr && mr.synced === false ? 'NOT SYNCED' : 'READY');
   if ($('weng-man-list')) {
     $('weng-man-list').innerHTML = keys.map(([k, lbl]) => `<span class="wa-pill mono" style="margin:2px; font-size:.66rem;">${lbl}: ${esc(mv[k] || '—')}</span>`).join('');
@@ -9325,6 +9543,8 @@ async function waProbeServerEngines() {
   if ($('weng-srv-os')) $('weng-srv-os').textContent = (st.os || 'Linux').slice(0, 26);
   const specs = [
     { key: 'mpulse', apiKey: 'mpulse', lbl: 'MPulse (Native)' },
+    { key: 'backpack', apiKey: 'backpack', lbl: 'BackPack' },
+    { key: 'eztunnel', apiKey: 'eztunnel', lbl: 'EZTunnel' },
     { key: 'wattun', apiKey: 'wattun', lbl: 'WatTunnel' },
     { key: 'backhaul', apiKey: 'bh', lbl: 'Backhaul' },
     { key: 'rathole', apiKey: 'rathole', lbl: 'Rathole' },

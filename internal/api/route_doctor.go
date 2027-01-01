@@ -40,7 +40,7 @@ type routeProbeCheck struct {
 type routeRecommendation struct {
 	Rank           int    `json:"rank"`
 	Engine         string `json:"engine"`          // canonical DB engine ("mpulse")
-	UIEngine       string `json:"ui_engine"`       // "mpulse_direct" | "mpulse_rev" | "mpulse_mux" | "mpulse_gaming"
+	UIEngine       string `json:"ui_engine"`       // "mpulse_direct" | "mpulse_rev"
 	Transport      string `json:"transport"`       // e.g. "pulse-reality"
 	IPMode         string `json:"ip_mode"`         // "v4" | "v6"
 	TLSFingerprint string `json:"tls_fingerprint"` // "chrome" | "firefox"
@@ -484,24 +484,24 @@ fi
 		diagFA = "حساسیت روی SNI / TLS شناسایی شد — شکستن چندتکه‌ای SNI یا MStealth بدون هدر TLS پیشنهاد می‌شود."
 		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", true, "MReality (SNI Frag + Chrome)", "Browser ClientHello + Multi-Chunk SNI split + fallback", "اثرانگشت مرورگر + شکستن چندتکه‌ای SNI + فالبک واقعی", 96)
 		addRec("mpulse_direct", "pulse-stealth", bestIPMode, "chrome", false, "MStealth (X25519 Zero-TLS)", "Zero TLS signature, ephemeral X25519 AEAD stream", "بدون هیچ اثرانگشت TLS با کلید موقت X25519", 93)
-		addRec("mpulse_mux", "pulse-realitymux", bestIPMode, "firefox", true, "MReality-MUX (QoS + Frag)", "Multi-lane stealth with 3-tier anti-bufferbloat QoS", "چندلاین ضد-DPI با صف اولویت‌بندی QoS و ضد-لگ", 90)
+		addRec("mpulse_rev", "pulse-realitymux", bestIPMode, "firefox", true, "MReality-MUX (QoS + Frag)", "Multi-lane stealth with 3-tier anti-bufferbloat QoS", "چندلاین ضد-DPI با صف اولویت‌بندی QoS و ضد-لگ", 90)
 	} else if udpOK && !lossHigh && kernelOK && tcpDirectOK {
 		diagEN = "Clean, low-loss path (TCP + UDP + Kernel IPsec open) — maximum line-rate speed available."
 		diagFA = "مسیر کاملاً سالم و کم‌اتلاف (TCP + UDP + کرنل IPsec باز) — حداکثر سرعت واقعی خط در دسترس است."
 		addRec("mpulse_direct", "pulse-ipip", bestIPMode, "chrome", false, "MIPIP (Kernel IPIP + IPsec)", "Lowest header overhead (20B) + full line-rate NIC speed", "کمترین سربار کرنلی (۲۰ بایت) + حداکثر سرعت واقعی خط", 98)
 		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (TLS 1.3 + BBR)", "High speed + strong anti-DPI protection", "سرعت بسیار بالا در کنار مقاومت عالی ضد-فیلترینگ", 95)
-		addRec("mpulse_gaming", "hybrid", bestIPMode, "chrome", false, "MHybrid (Gaming UDP+TCP)", "Zero-HoL TCP pool + FEC gaming UDP lanes", "بهترین ترکیب برای گیم و سرعت بالا هم‌زمان", 92)
+		addRec("mpulse_rev", "hybrid", bestIPMode, "chrome", false, "MHybrid (Gaming UDP+TCP)", "Zero-HoL TCP pool + FEC gaming UDP lanes", "بهترین ترکیب برای گیم و سرعت بالا هم‌زمان", 92)
 	} else if lossHigh && udpOK {
 		diagEN = "Packet loss detected on path — FEC-protected UDP/KCP or Multi-Lane MUX with Interactive QoS recommended."
 		diagFA = "پکت‌لاس روی مسیر مشاهده شد — پروتکل‌های دارای FEC یا MUX چندلاین با QoS پیشنهاد می‌شود."
-		addRec("mpulse_gaming", "udpsmux", bestIPMode, "chrome", false, "MUDPSMux (KCP + FEC + Pad)", "Rebuilds lost packets immediately via Reed-Solomon FEC", "ترمیم لحظه‌ای پکت‌لاس با Reed-Solomon FEC", 95)
-		addRec("mpulse_mux", "pulse-realitymux", bestIPMode, "chrome", false, "MReality-MUX (3-Tier QoS)", "Interactive QoS keeps ping flat under congestion", "صف اولویت QoS برای حفظ پینگ پایدار زیر شلوغی", 92)
+		addRec("mpulse_rev", "udpsmux", bestIPMode, "chrome", false, "MUDPSMux (KCP + FEC + Pad)", "Rebuilds lost packets immediately via Reed-Solomon FEC", "ترمیم لحظه‌ای پکت‌لاس با Reed-Solomon FEC", 95)
+		addRec("mpulse_rev", "pulse-realitymux", bestIPMode, "chrome", false, "MReality-MUX (3-Tier QoS)", "Interactive QoS keeps ping flat under congestion", "صف اولویت QoS برای حفظ پینگ پایدار زیر شلوغی", 92)
 		addRec("mpulse_direct", "pulse-grpc", bestIPMode, "chrome", false, "MGRPC (uTLS HTTP/2)", "Stable multiplexed HTTP/2 stream over uTLS", "استریم پایدار HTTP/2 با اثرانگشت مرورگر واقعی", 88)
 	} else if tcpRevOK && !tcpDirectOK {
 		diagEN = "Direct Iran→Foreign TCP restricted, Reverse Foreign→Iran path is clean — use Reverse MPulse."
 		diagFA = "مسیر مستقیم ایران به خارج محدود است ولی مسیر معکوس سالم است — از MPulse Reverse استفاده کنید."
 		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (Reverse Stealth)", "Foreign dials Iran with browser fingerprint + fallback", "اتصال معکوس خارج به ایران با اثرانگشت مرورگر + فالبک واقعی", 96)
-		addRec("mpulse_mux", "pulse-xhttpsmux", bestIPMode, "chrome", false, "MXHTTPS-MUX (Reverse QoS)", "Reverse HTTPS stream with Interactive QoS & Hitless Rekey", "استریم معکوس HTTPS با اولویت‌بندی QoS و Rekey بدون قطعی", 93)
+		addRec("mpulse_rev", "pulse-xhttpsmux", bestIPMode, "chrome", false, "MXHTTPS-MUX (Reverse QoS)", "Reverse HTTPS stream with Interactive QoS & Hitless Rekey", "استریم معکوس HTTPS با اولویت‌بندی QoS و Rekey بدون قطعی", 93)
 		addRec("mpulse_rev", "pulse-xhttps", bestIPMode, "firefox", false, "MXHTTPS (Reverse Pool)", "High-throughput pre-warmed reverse pool", "استخر معکوس پرسرعت با کمترین تاخیر", 90)
 	} else {
 		diagEN = "TCP path is healthy (UDP restricted) — use MReality, MTLS Direct, or MGRPC for peak speed & stealth."
@@ -693,10 +693,7 @@ func (h *Handler) handleOpsDoctorFix(w http.ResponseWriter, r *http.Request) {
 		}
 		unit := fmt.Sprintf("mcontrol-tun-%d.service", tun.ID)
 		cmd := fmt.Sprintf("systemctl restart %s && sleep 1 && systemctl is-active %s", sshclient.ShQuote(unit), sshclient.ShQuote(unit))
-		engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
-		foreignFirst := (engLow == "mpulse" && mpulseIsDirect(tun)) ||
-			(engLow == "wattun" && !wattunIsReverse(tun)) ||
-			engLow == "paqet" || engLow == "gost"
+		foreignFirst := tunnelNeedsForeignFirst(tun)
 		var r1, r2 sshclient.Result
 		if foreignFirst {
 			r2 = h.runOnServer(frS, cmd, 20*time.Second)

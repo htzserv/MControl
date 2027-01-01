@@ -61,14 +61,23 @@ type mpulseTransportSpec struct {
 	Direct    bool   // true for Iran->Foreign direct dial (pulse-mtls / MTLS)
 }
 
-// normalizeTunnelEngineAlias collapses UI sub-category aliases (mpulse_direct, mpulse_gaming,
-// mpulse_rev, mpulse_mux, backhaul_mux) into the canonical DB engine name and returns an
-// optional default preset (e.g. "gaming" for mpulse_gaming).
+// normalizeTunnelEngineAlias collapses UI sub-category aliases (mpulse_direct, mpulse_rev,
+// backpack_direct, backpack_rev, eztunnel_direct, eztunnel_rev, wattun_direct, wattun_rev,
+// backhaul_rev, rathole_rev, plus legacy mpulse_gaming, mpulse_mux, backhaul_mux) into the
+// canonical DB engine name and returns an optional default preset.
 func normalizeTunnelEngineAlias(raw string) (engine string, defaultPreset string) {
 	eng := strings.ToLower(strings.TrimSpace(raw))
 	switch eng {
-	case "backhaul_mux":
+	case "backhaul_mux", "backhaul_rev", "backhaul_direct":
 		return "backhaul", ""
+	case "rathole_rev", "rathole_direct":
+		return "rathole", ""
+	case "wattun_direct", "wattun_rev":
+		return "wattun", ""
+	case "backpack_direct", "backpack_rev":
+		return "backpack", ""
+	case "eztunnel_direct", "eztunnel_rev":
+		return "eztunnel", ""
 	case "mpulse_gaming":
 		return "mpulse", "gaming"
 	case "mpulse_direct", "mpulse_rev", "mpulse_mux":
@@ -81,6 +90,20 @@ func normalizeTunnelEngineAlias(raw string) (engine string, defaultPreset string
 func normalizeMPulseTransport(raw string) mpulseTransportSpec {
 	base, _ := splitTransportIPMode(raw)
 	s := strings.ToLower(strings.TrimSpace(base))
+	forceDir := false
+	forceRev := false
+	if strings.HasSuffix(s, "-dir") && len(s) > 4 {
+		forceDir = true
+		s = strings.TrimSuffix(s, "-dir")
+	} else if strings.HasSuffix(s, "-rev") && len(s) > 4 {
+		switch s {
+		case "mtls-rev", "tls-rev", "udp-rev", "reality-rev", "xhttps-rev", "xhttp-rev", "kcp-rev", "raw-rev":
+			// Built-in canonical reverse aliases handled directly below.
+		default:
+			forceRev = true
+			s = strings.TrimSuffix(s, "-rev")
+		}
+	}
 	spec := mpulseTransportSpec{}
 	switch s {
 	case "", "raw", "hybrid", "mhybrid", "game", "gaming", "udp+tcp":
@@ -162,6 +185,13 @@ func normalizeMPulseTransport(raw string) mpulseTransportSpec {
 		spec.Direct = true
 	default:
 		spec.Transport = "hybrid"
+	}
+	if !spec.Kernel {
+		if forceDir {
+			spec.Direct = true
+		} else if forceRev {
+			spec.Direct = false
+		}
 	}
 	return spec
 }
@@ -473,9 +503,19 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 		} else {
 			// Reverse Mode: Foreign (Exit=client) dials Iran (Entry=server)
 			entryCfg["role"] = "server"
-			entryCfg["listen_addr"] = formatHostPort(listenWild, t.TunnelPort)
 			exitCfg["role"] = "client"
-			exitCfg["remote_addr"] = formatHostPort(iranAddr, t.TunnelPort)
+			if spec.Transport == "pulse-icmp" {
+				irHost := strings.Trim(strings.TrimSpace(iranAddr), "[]")
+				exitCfg["remote_addr"] = irHost
+				if strings.Contains(irHost, ":") || ipMode == "v6" {
+					entryCfg["listen_addr"] = "::"
+				} else {
+					entryCfg["listen_addr"] = "0.0.0.0"
+				}
+			} else {
+				entryCfg["listen_addr"] = formatHostPort(listenWild, t.TunnelPort)
+				exitCfg["remote_addr"] = formatHostPort(iranAddr, t.TunnelPort)
+			}
 		}
 		if ipMode == "v46" && forHasV6 {
 			exitCfg["target_host"] = "::1"
@@ -603,22 +643,30 @@ func buildMPulseDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []in
 	if !spec.Kernel {
 		var epSb strings.Builder
 		epSb.WriteString(cleanFilterRules)
-		if !spec.Direct {
-			if !spec.UDPOnly {
-				epSb.WriteString(openPortRule("tcp", t.TunnelPort))
-			}
-			epSb.WriteString(openPortRule("udp", t.TunnelPort))
-		} else if spec.Transport == "pulse-icmp" {
-			icmpOpen := fmt.Sprintf(`(
+		icmpOpen := fmt.Sprintf(`(
   flock -w 10 200 2>/dev/null || true
   iptables -w 5 -C INPUT -p icmp -m comment --comment %[1]s -j ACCEPT 2>/dev/null || iptables -w 5 -I INPUT -p icmp -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
   ip6tables -w 5 -C INPUT -p ipv6-icmp -m comment --comment %[1]s -j ACCEPT 2>/dev/null || ip6tables -w 5 -I INPUT -p ipv6-icmp -m comment --comment %[1]s -j ACCEPT 2>/dev/null || true
 ) 200>/run/mc-ipt.lock
 `, tag)
+		if !spec.Direct {
+			if spec.Transport == "pulse-icmp" {
+				epSb.WriteString(icmpOpen)
+			} else {
+				if !spec.UDPOnly {
+					epSb.WriteString(openPortRule("tcp", t.TunnelPort))
+				}
+				epSb.WriteString(openPortRule("udp", t.TunnelPort))
+			}
+		} else if spec.Transport == "pulse-icmp" {
 			exitPrep = cleanFilterRules + icmpOpen
 			exitStop = cleanFilterRules
 		} else {
-			exitPrep = cleanFilterRules + openPortRule("tcp", t.TunnelPort) + openPortRule("udp", t.TunnelPort)
+			if !spec.UDPOnly {
+				exitPrep = cleanFilterRules + openPortRule("tcp", t.TunnelPort) + openPortRule("udp", t.TunnelPort)
+			} else {
+				exitPrep = cleanFilterRules + openPortRule("udp", t.TunnelPort)
+			}
 			exitStop = cleanFilterRules
 		}
 		for _, p := range portList {

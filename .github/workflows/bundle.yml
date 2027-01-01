@@ -37,6 +37,8 @@ jobs:
       rathole_ver: ${{ steps.chk.outputs.rathole_ver }}
       paqet_ver: ${{ steps.chk.outputs.paqet_ver }}
       mpulse_ver: ${{ steps.chk.outputs.mpulse_ver }}
+      backpack_ver: ${{ steps.chk.outputs.backpack_ver }}
+      eztunnel_ver: ${{ steps.chk.outputs.eztunnel_ver }}
       wattun_ver: ${{ steps.chk.outputs.wattun_ver }}
       realm_ver: ${{ steps.chk.outputs.realm_ver }}
       gost_ver: ${{ steps.chk.outputs.gost_ver }}
@@ -116,6 +118,8 @@ jobs:
               "rathole": rh_ver,
               "paqet": latest_tag("hanselime/paqet", "latest"),
               "mpulse": mp_ver,
+              "backpack": latest_tag("AminMGMT/BackPack", "v2.2.0"),
+              "eztunnel": latest_tag("B3hnamR/EZTunnel", "v0.18.0"),
               "wattun": latest_tag("JohnWatsoon/WatTunnel", "v4.7.0"),
               "jq": latest_tag("jqlang/jq", "jq-1.7.1"),
               "iperf3": latest_tag("esnet/iperf", "3.17.1"),
@@ -138,6 +142,8 @@ jobs:
               f.write(f"rathole_ver={cur['rathole']}\n")
               f.write(f"paqet_ver={cur['paqet']}\n")
               f.write(f"mpulse_ver={cur['mpulse']}\n")
+              f.write(f"backpack_ver={cur['backpack']}\n")
+              f.write(f"eztunnel_ver={cur['eztunnel']}\n")
               f.write(f"wattun_ver={cur['wattun']}\n")
               f.write(f"jq_ver={cur['jq']}\n")
               f.write(f"iperf3_ver={cur['iperf3']}\n")
@@ -162,6 +168,8 @@ jobs:
           RATHOLE_VER: ${{ needs.check-upstream.outputs.rathole_ver }}
           PAQET_VER: ${{ needs.check-upstream.outputs.paqet_ver }}
           MPULSE_VER: ${{ needs.check-upstream.outputs.mpulse_ver }}
+          BACKPACK_VER: ${{ needs.check-upstream.outputs.backpack_ver }}
+          EZTUNNEL_VER: ${{ needs.check-upstream.outputs.eztunnel_ver }}
           WATTUN_VER: ${{ needs.check-upstream.outputs.wattun_ver }}
           JQ_VER: ${{ needs.check-upstream.outputs.jq_ver }}
           IPERF3_VER: ${{ needs.check-upstream.outputs.iperf3_ver }}
@@ -708,10 +716,82 @@ jobs:
             fi
           ) || echo "::warning::WatTunnel fetch skipped; continuing"
 
+          # 7i. BackPack v2.2.0+ (AminMGMT/BackPack official releases, amd64 + arm64)
+          (
+            mkdir -p tmp_dl/backpack
+            GH_PREV="https://github.com/htzserv/MControl/releases/download/bundle-latest"
+            BP_REL="https://github.com/AminMGMT/BackPack/releases/latest/download"
+            fetch_bp() {
+              local arch="$1" out="$2"
+              rm -rf "tmp_dl/backpack/${arch}" "$out"
+              mkdir -p "tmp_dl/backpack/${arch}"
+              if curl -fsSL --connect-timeout 10 --max-time 60 --retry 2 "${BP_REL}/backpack_linux_${arch}.tar.gz" -o "tmp_dl/backpack/${arch}/bp.tgz" 2>/dev/null \
+                 && tar -xzf "tmp_dl/backpack/${arch}/bp.tgz" -C "tmp_dl/backpack/${arch}" 2>/dev/null; then
+                local bbin
+                bbin=$(find "tmp_dl/backpack/${arch}" -maxdepth 3 -type f -name 'backpack' | head -n1)
+                if [ -n "$bbin" ] && [ -s "$bbin" ] && file "$bbin" | grep -qi ELF; then
+                  install -m 755 "$bbin" "$out"
+                  return 0
+                fi
+              fi
+              if curl -fsSL --connect-timeout 10 --max-time 45 "${GH_PREV}/backpack-linux-${arch}" -o "$out" 2>/dev/null && [ -s "$out" ] && file "$out" | grep -qi ELF; then
+                echo "Preserved backpack-linux-${arch} from previous bundle-latest"
+                return 0
+              fi
+              return 1
+            }
+            if fetch_bp "amd64" tmp_dl/backpack/backpack-linux-amd64; then
+              install -m 755 tmp_dl/backpack/backpack-linux-amd64 bundle/bin/backpack
+              install -m 755 tmp_dl/backpack/backpack-linux-amd64 dist/backpack-linux-amd64
+              echo "Synced BackPack amd64 (${BACKPACK_VER})"
+            fi
+            if fetch_bp "arm64" tmp_dl/backpack/backpack-linux-arm64; then
+              install -m 755 tmp_dl/backpack/backpack-linux-arm64 bundle_arm64/bin/backpack
+              install -m 755 tmp_dl/backpack/backpack-linux-arm64 dist/backpack-linux-arm64
+              echo "Synced BackPack arm64 (${BACKPACK_VER})"
+            fi
+          ) || echo "::warning::BackPack fetch skipped; continuing"
+
+          # 7j. EZTunnel v0.18.0+ (B3hnamR/EZTunnel official releases, amd64 + arm64)
+          (
+            mkdir -p tmp_dl/eztunnel
+            GH_PREV="https://github.com/htzserv/MControl/releases/download/bundle-latest"
+            EZ_REL="https://github.com/B3hnamR/EZTunnel/releases/latest/download"
+            fetch_ez() {
+              local arch="$1" uparch="$2" out="$3"
+              rm -rf "tmp_dl/eztunnel/${arch}" "$out"
+              mkdir -p "tmp_dl/eztunnel/${arch}"
+              if curl -fsSL --connect-timeout 10 --max-time 60 --retry 2 "${EZ_REL}/eztunnel-linux-${uparch}.tar.gz" -o "tmp_dl/eztunnel/${arch}/ez.tgz" 2>/dev/null \
+                 && tar -xzf "tmp_dl/eztunnel/${arch}/ez.tgz" -C "tmp_dl/eztunnel/${arch}" 2>/dev/null; then
+                local ebin
+                ebin=$(find "tmp_dl/eztunnel/${arch}" -maxdepth 4 -type f -name 'eztunnel' | head -n1)
+                if [ -n "$ebin" ] && [ -s "$ebin" ] && file "$ebin" | grep -qi ELF; then
+                  install -m 755 "$ebin" "$out"
+                  return 0
+                fi
+              fi
+              if curl -fsSL --connect-timeout 10 --max-time 45 "${GH_PREV}/eztunnel-linux-${arch}" -o "$out" 2>/dev/null && [ -s "$out" ] && file "$out" | grep -qi ELF; then
+                echo "Preserved eztunnel-linux-${arch} from previous bundle-latest"
+                return 0
+              fi
+              return 1
+            }
+            if fetch_ez "amd64" "x86_64" tmp_dl/eztunnel/eztunnel-linux-amd64; then
+              install -m 755 tmp_dl/eztunnel/eztunnel-linux-amd64 bundle/bin/eztunnel
+              install -m 755 tmp_dl/eztunnel/eztunnel-linux-amd64 dist/eztunnel-linux-amd64
+              echo "Synced EZTunnel amd64 (${EZTUNNEL_VER})"
+            fi
+            if fetch_ez "arm64" "aarch64" tmp_dl/eztunnel/eztunnel-linux-arm64; then
+              install -m 755 tmp_dl/eztunnel/eztunnel-linux-arm64 bundle_arm64/bin/eztunnel
+              install -m 755 tmp_dl/eztunnel/eztunnel-linux-arm64 dist/eztunnel-linux-arm64
+              echo "Synced EZTunnel arm64 (${EZTUNNEL_VER})"
+            fi
+          ) || echo "::warning::EZTunnel fetch skipped; continuing"
+
           # 8. Package BOTH amd64 & arm64 bundles + generate bundle-manifest.json
           tar -czf dist/mcontrol-bundle-linux-amd64.tar.gz -C bundle bin
           tar -czf dist/mcontrol-bundle-linux-arm64.tar.gz -C bundle_arm64 bin
-          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 curl-linux-arm64 unzip-linux-amd64 unzip-linux-arm64 rathole-linux-amd64 rathole-linux-arm64 mpulse-linux-amd64 mpulse-linux-arm64 wattun-linux-amd64 wattun-linux-arm64 mcontrol-apt-prereqs.sh; do
+          (cd dist && for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64 curl-linux-amd64 curl-linux-arm64 unzip-linux-amd64 unzip-linux-arm64 rathole-linux-amd64 rathole-linux-arm64 mpulse-linux-amd64 mpulse-linux-arm64 backpack-linux-amd64 backpack-linux-arm64 eztunnel-linux-amd64 eztunnel-linux-arm64 wattun-linux-amd64 wattun-linux-arm64 mcontrol-apt-prereqs.sh; do
             [ -f "$f" ] && sha256sum "$f" > "${f}.sha256"
           done)
 
@@ -733,6 +813,8 @@ jobs:
                   "rathole": os.environ.get("RATHOLE_VER", ""),
                   "paqet": os.environ.get("PAQET_VER", ""),
                   "mpulse": open("tmp_dl/mpulse/VERSION").read().strip() if os.path.exists("tmp_dl/mpulse/VERSION") else "1.7.2",
+                  "backpack": os.environ.get("BACKPACK_VER", "v2.2.0"),
+                  "eztunnel": os.environ.get("EZTUNNEL_VER", "v0.18.0"),
                   "wattun": os.environ.get("WATTUN_VER", "v4.7.0"),
                   "jq": os.environ.get("JQ_VER", ""),
                   "iperf3": os.environ.get("IPERF3_VER", ""),
@@ -763,7 +845,7 @@ jobs:
           else
             gh release create "bundle-latest" --title "$TITLE" --notes "$NOTES" --latest=false
           fi
-          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/mcontrol-bundle-linux-arm64.tar.gz dist/mcontrol-bundle-linux-arm64.tar.gz.sha256 dist/bh-linux-amd64 dist/bh-linux-amd64.sha256 dist/bh-linux-arm64 dist/bh-linux-arm64.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/curl-linux-arm64 dist/curl-linux-arm64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/unzip-linux-arm64 dist/unzip-linux-arm64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/rathole-linux-arm64 dist/rathole-linux-arm64.sha256 dist/mpulse-linux-amd64 dist/mpulse-linux-amd64.sha256 dist/mpulse-linux-arm64 dist/mpulse-linux-arm64.sha256 dist/mpulse-version.txt dist/wattun-linux-amd64 dist/wattun-linux-amd64.sha256 dist/wattun-linux-arm64 dist/wattun-linux-arm64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
+          for f in dist/mcontrol-bundle-linux-amd64.tar.gz dist/mcontrol-bundle-linux-amd64.tar.gz.sha256 dist/mcontrol-bundle-linux-arm64.tar.gz dist/mcontrol-bundle-linux-arm64.tar.gz.sha256 dist/bh-linux-amd64 dist/bh-linux-amd64.sha256 dist/bh-linux-arm64 dist/bh-linux-arm64.sha256 dist/xray-linux-amd64 dist/xray-linux-amd64.sha256 dist/xray-linux-arm64 dist/xray-linux-arm64.sha256 dist/curl-linux-amd64 dist/curl-linux-amd64.sha256 dist/curl-linux-arm64 dist/curl-linux-arm64.sha256 dist/unzip-linux-amd64 dist/unzip-linux-amd64.sha256 dist/unzip-linux-arm64 dist/unzip-linux-arm64.sha256 dist/rathole-linux-amd64 dist/rathole-linux-amd64.sha256 dist/rathole-linux-arm64 dist/rathole-linux-arm64.sha256 dist/mpulse-linux-amd64 dist/mpulse-linux-amd64.sha256 dist/mpulse-linux-arm64 dist/mpulse-linux-arm64.sha256 dist/mpulse-version.txt dist/backpack-linux-amd64 dist/backpack-linux-amd64.sha256 dist/backpack-linux-arm64 dist/backpack-linux-arm64.sha256 dist/eztunnel-linux-amd64 dist/eztunnel-linux-amd64.sha256 dist/eztunnel-linux-arm64 dist/eztunnel-linux-arm64.sha256 dist/wattun-linux-amd64 dist/wattun-linux-amd64.sha256 dist/wattun-linux-arm64 dist/wattun-linux-arm64.sha256 dist/mcontrol-apt-prereqs.sh dist/mcontrol-apt-prereqs.sh.sha256 dist/bundle-manifest.json; do
             [ -f "$f" ] || continue
             ok=0
             for attempt in 1 2 3; do
@@ -809,7 +891,7 @@ jobs:
             return 1
           }
           echo "Auto-syncing prereqs bundle, Xray Core & manifest to ${EP}/${PP_BUCKET}/MControl/ ..."
-          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 mcontrol-bundle-linux-arm64.tar.gz mcontrol-bundle-linux-arm64.tar.gz.sha256 bh-linux-amd64 bh-linux-amd64.sha256 bh-linux-arm64 bh-linux-arm64.sha256 xray-linux-amd64 xray-linux-amd64.sha256 xray-linux-arm64 xray-linux-arm64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 curl-linux-arm64 curl-linux-arm64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 unzip-linux-arm64 unzip-linux-arm64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 rathole-linux-arm64 rathole-linux-arm64.sha256 mpulse-linux-amd64 mpulse-linux-amd64.sha256 mpulse-linux-arm64 mpulse-linux-arm64.sha256 mpulse-version.txt wattun-linux-amd64 wattun-linux-amd64.sha256 wattun-linux-arm64 wattun-linux-arm64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
+          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 mcontrol-bundle-linux-arm64.tar.gz mcontrol-bundle-linux-arm64.tar.gz.sha256 bh-linux-amd64 bh-linux-amd64.sha256 bh-linux-arm64 bh-linux-arm64.sha256 xray-linux-amd64 xray-linux-amd64.sha256 xray-linux-arm64 xray-linux-arm64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 curl-linux-arm64 curl-linux-arm64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 unzip-linux-arm64 unzip-linux-arm64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 rathole-linux-arm64 rathole-linux-arm64.sha256 mpulse-linux-amd64 mpulse-linux-amd64.sha256 mpulse-linux-arm64 mpulse-linux-arm64.sha256 mpulse-version.txt backpack-linux-amd64 backpack-linux-amd64.sha256 backpack-linux-arm64 backpack-linux-arm64.sha256 eztunnel-linux-amd64 eztunnel-linux-amd64.sha256 eztunnel-linux-arm64 eztunnel-linux-arm64.sha256 wattun-linux-amd64 wattun-linux-amd64.sha256 wattun-linux-arm64 wattun-linux-arm64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
             [ -f "dist/${f}" ] || continue
             cp_retry "dist/${f}" "s3://${PP_BUCKET}/MControl/${f}"
           done

@@ -1,6 +1,8 @@
 package api
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -85,7 +87,7 @@ mc_elf_arch_ok() {
   fi
   return 0
 }
-for _b in curl unzip jq iperf3 speedtest bh backhaul xray rathole paqet realm gost mpulse wattun; do
+for _b in curl unzip jq iperf3 speedtest bh backhaul xray rathole paqet realm gost mpulse backpack eztunnel wattun; do
   if [ -f "/usr/local/bin/$_b" ] && ! [ -L "/usr/local/bin/$_b" ]; then
     mc_elf_arch_ok "/usr/local/bin/$_b" || rm -f "/usr/local/bin/$_b" 2>/dev/null || true
   fi
@@ -531,6 +533,18 @@ probe_bin_ver() {
       extract_semver "$(printf '%s\n' "$raw" | head -n 1)"
       return 0
       ;;
+    backpack)
+      raw=$(timeout 1 "$p" -v 2>&1); rc=$?
+      [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
+      extract_semver "$(printf '%s\n' "$raw" | head -n 1)"
+      return 0
+      ;;
+    eztunnel)
+      raw=$(timeout 1 "$p" --version 2>&1); rc=$?
+      [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
+      extract_semver "$(printf '%s\n' "$raw" | head -n 1)"
+      return 0
+      ;;
     curl)
       raw=$(timeout 1 "$p" --version 2>&1); rc=$?
       [ "$rc" -eq 126 ] || [ "$rc" -eq 127 ] && return 1
@@ -562,6 +576,8 @@ rl=0;  rl_v="";  p=$(find_bin realm || true); [ -n "$p" ] && rl_v=$(probe_bin_ve
 gs=0;  gs_v="";  p=$(find_bin gost || true); [ -n "$p" ] && gs_v=$(probe_bin_ver gost "$p") && gs=1
 mp=0;  mp_v="";  p=$(find_bin mpulse || true); [ -n "$p" ] && mp_v=$(probe_bin_ver mpulse "$p") && mp=1
 wt=0;  wt_v="";  p=$(find_bin wattun || true); [ -n "$p" ] && wt_v=$(probe_bin_ver wattun "$p") && wt=1
+bp=0;  bp_v="";  p=$(find_bin backpack || true); [ -n "$p" ] && bp_v=$(probe_bin_ver backpack "$p") && bp=1
+ez=0;  ez_v="";  p=$(find_bin eztunnel || true); [ -n "$p" ] && ez_v=$(probe_bin_ver eztunnel "$p") && ez=1
 cu=0;  cu_v="";  p=$(find_bin curl || true); [ -n "$p" ] && cu_v=$(probe_bin_ver curl "$p") && cu=1
 uz=0;  uz_v="";  p=$(find_bin unzip || true); [ -n "$p" ] && uz_v=$(probe_bin_ver unzip "$p") && uz=1
 ap=0;  ap_v=""
@@ -586,7 +602,7 @@ for _f in /etc/systemd/system/mcontrol-tun-*.service; do
   systemctl is-active --quiet "$_bn.service" 2>/dev/null || continue
   _pid=$(sed -n 's/^# *MControl-Panel-ID: *//p' "$_f" 2>/dev/null | head -n1 | tr -d '[:space:]')
   _pt=""; _fp=""
-  for _cf in "/etc/mcontrol/tunnels/${_bn}.toml" "/etc/mcontrol/tunnels/${_bn}.yaml" "/etc/mcontrol/tunnels/${_bn}.yml" "/etc/mcontrol/tunnels/${_bn}.mpulse.json" "/etc/mcontrol/tunnels/${_bn}.json" "/etc/mcontrol/tunnels/${_bn}.sh"; do
+  for _cf in "/etc/mcontrol/tunnels/${_bn}.toml" "/etc/mcontrol/tunnels/${_bn}.bp.toml" "/etc/mcontrol/tunnels/${_bn}.yaml" "/etc/mcontrol/tunnels/${_bn}.yml" "/etc/mcontrol/tunnels/${_bn}.mpulse.json" "/etc/mcontrol/tunnels/${_bn}.ez.json" "/etc/mcontrol/tunnels/${_bn}.json" "/etc/mcontrol/tunnels/${_bn}.sh"; do
     if [ -f "$_cf" ]; then
       _pt=$(grep -Eo '(bind_addr|remote_addr|listen_addr|addr|listen|dstport|listen-port|vxlan_port)"?[[:space:]]*[:=]?[[:space:]]*"?[^"[:space:]]*:?[0-9]{2,5}' "$_cf" 2>/dev/null | grep -Eo '[0-9]{2,5}$' | head -n1)
       case "$_cf" in
@@ -616,10 +632,10 @@ for _f in /etc/systemd/system/mcontrol-tun-*.service; do
   done
   mc_tuns="${mc_tuns:+${mc_tuns},}${_id}:${_pid}:${_pt}:${_fp}"
 done
-printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
+printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' \
   "$arch" "$os_name" "$ip3" "$sp" "$jqo" "$bh" "$rh" "$pq" "$rl" "$km" "$ag" "$xr" \
   "$bh_v" "$xr_v" "$rh_v" "$pq_v" "$rl_v" "$ip3_v" "$sp_v" "$jq_v" "$ag_v" "$mc_tuns" \
-  "$cu" "$uz" "$ap" "$cu_v" "$uz_v" "$ap_v" "$gs" "$gs_v" "$mp" "$mp_v" "$wt" "$wt_v"
+  "$cu" "$uz" "$ap" "$cu_v" "$uz_v" "$ap_v" "$gs" "$gs_v" "$mp" "$mp_v" "$wt" "$wt_v" "$bp" "$bp_v" "$ez" "$ez_v"
 `
 
 type linkedTunInfo struct {
@@ -724,6 +740,8 @@ func (h *Handler) handleServerSetupStatus(w http.ResponseWriter, r *http.Request
 			"gost":      getP(28) == "1",
 			"mpulse":    getP(30) == "1",
 			"wattun":    getP(32) == "1",
+			"backpack":  getP(34) == "1",
+			"eztunnel":  getP(36) == "1",
 			"kernel":    getP(9) == "1",
 			"agent":     getP(10) == "1",
 			"xray":      getP(11) == "1",
@@ -740,6 +758,8 @@ func (h *Handler) handleServerSetupStatus(w http.ResponseWriter, r *http.Request
 			"gost":      getP(29),
 			"mpulse":    getP(31),
 			"wattun":    getP(33),
+			"backpack":  getP(35),
+			"eztunnel":  getP(37),
 			"iperf3":    getP(17),
 			"speedtest": getP(18),
 			"jq":        getP(19),
@@ -931,7 +951,7 @@ for f in "$TMPD/bin/"*; do
   install -m 755 "$f" "/usr/local/bin/$bn" 2>/dev/null || true
 done
 if [ -x /usr/local/bin/bh ]; then ln -sf /usr/local/bin/bh /usr/local/bin/backhaul 2>/dev/null || true; fi
-chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/mpulse /usr/local/bin/wattun /usr/local/bin/wattun-wprobe /usr/local/bin/gost /usr/local/bin/realm /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
+chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/local/bin/rathole /usr/local/bin/paqet /usr/local/bin/mpulse /usr/local/bin/backpack /usr/local/bin/eztunnel /usr/local/bin/wattun /usr/local/bin/wattun-wprobe /usr/local/bin/gost /usr/local/bin/realm /usr/local/bin/iperf3 /usr/local/bin/speedtest /usr/local/bin/jq /usr/local/bin/socat 2>/dev/null || true
 %s`, sshclient.ShQuote(dlURL), priInsec, altBlock, srvArch, kernelModulesCmd)
 		bRes := h.runOnServer(srv, bundleCmd, 90*time.Second)
 		if bRes.Err != nil {
@@ -977,13 +997,12 @@ chmod +x /usr/local/bin/bh /usr/local/bin/backhaul /usr/local/bin/xray /usr/loca
 			}
 			irCmd, frCmd := buildTunnelDeployScripts(tun, irS, frS, ports, h.panelInstanceID())
 			var r1, r2 sshclient.Result
-			engLow := strings.ToLower(strings.TrimSpace(tun.Engine))
-			if engLow == "gost" || engLow == "paqet" || (engLow == "mpulse" && mpulseIsDirect(tun)) || (engLow == "wattun" && !wattunIsReverse(tun)) {
+			if tunnelNeedsForeignFirst(tun) {
 				r2 = h.runOnServer(frS, frCmd, 50*time.Second)
 				if r2.Err == nil {
 					r1 = h.runOnServer(irS, irCmd, 50*time.Second)
 				}
-			} else if engLow == "mpulse" || engLow == "rathole" || engLow == "backhaul" || (engLow == "wattun" && wattunIsReverse(tun)) {
+			} else if tunnelNeedsIranFirst(tun) {
 				r1 = h.runOnServer(irS, irCmd, 50*time.Second)
 				if r1.Err == nil {
 					r2 = h.runOnServer(frS, frCmd, 50*time.Second)
@@ -1172,7 +1191,7 @@ fi`, sshclient.ShQuote(inlineMasterURL))
 		if isFresh {
 			wipeBlock = `
 echo "=== Fresh Clean Install: Removing all old tunnel engine binaries (tunnels & existing prerequisites preserved) ==="
-for b in bh backhaul rathole paqet realm gost mpulse wattun wattun-wprobe xray; do
+for b in bh backhaul rathole paqet realm gost mpulse backpack eztunnel wattun wattun-wprobe xray; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
   if [ -f "$TMPD/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
     rm -f "/usr/bin/$b" 2>/dev/null || true
@@ -1293,7 +1312,7 @@ echo "=== Install Summary (source=$USED_SRC): OK=$OK_CNT [$OK_LIST] | Failed=$FA
 			eng = "bh"
 		}
 		validEng := map[string]bool{
-			"bh": true, "xray": true, "rathole": true, "paqet": true, "realm": true, "gost": true, "mpulse": true, "wattun": true,
+			"bh": true, "xray": true, "rathole": true, "paqet": true, "realm": true, "gost": true, "mpulse": true, "backpack": true, "eztunnel": true, "wattun": true,
 			"iperf3": true, "speedtest": true, "jq": true, "socat": true,
 			"curl": true, "unzip": true, "apt": true,
 		}
@@ -1366,6 +1385,46 @@ fi`
 				qList = append(qList, sshclient.ShQuote(u))
 			}
 			fallbackCmd = fmt.Sprintf(` || (WT_T=$(mktemp); trap 'rm -f "$WT_T"' EXIT; WT_FB_OK=0; for _fu in %s; do if mc_fetch_file "$_fu" "$WT_T" 8 25 0 && mc_elf_arch_ok "$WT_T"; then install -m 755 "$WT_T" /usr/local/bin/wattun.mcnew && mv -f /usr/local/bin/wattun.mcnew /usr/local/bin/wattun && WT_FB_OK=1 && break; fi; done; [ "$WT_FB_OK" = "1" ])`, strings.Join(qList, " "))
+		} else if eng == "backpack" {
+			bpBundleGH := "https://github.com/htzserv/MControl/releases/download/bundle-latest/backpack-linux-" + srvArch
+			bpTarGH := "https://github.com/AminMGMT/BackPack/releases/latest/download/backpack_linux_" + srvArch + ".tar.gz"
+			bpIR := ""
+			if irBase != "" {
+				bpIR = irBase + "/backpack-linux-" + srvArch
+			}
+			var rawList []string
+			if srv.Role == "iran" || strings.EqualFold(strings.TrimSpace(srv.CountryCode), "IR") {
+				rawList = dedupeNonEmpty(bpIR, bpBundleGH)
+			} else {
+				rawList = dedupeNonEmpty(bpBundleGH, bpIR)
+			}
+			qList := make([]string, 0, len(rawList))
+			for _, u := range rawList {
+				qList = append(qList, sshclient.ShQuote(u))
+			}
+			fallbackCmd = fmt.Sprintf(` || (BP_D=$(mktemp -d); trap 'rm -rf "$BP_D"' EXIT; BP_OK=0; for _fu in %s; do if mc_fetch_file "$_fu" "$BP_D/backpack" 8 25 0 && mc_elf_arch_ok "$BP_D/backpack"; then install -m 755 "$BP_D/backpack" /usr/local/bin/backpack.mcnew && mv -f /usr/local/bin/backpack.mcnew /usr/local/bin/backpack && BP_OK=1 && break; fi; done; if [ "$BP_OK" != "1" ] && mc_fetch_file %s "$BP_D/bp.tgz" 8 40 0 && tar -xzf "$BP_D/bp.tgz" -C "$BP_D" 2>/dev/null; then _bb=$(find "$BP_D" -maxdepth 3 -type f -name 'backpack' | head -n1); if [ -n "$_bb" ] && mc_elf_arch_ok "$_bb"; then install -m 755 "$_bb" /usr/local/bin/backpack.mcnew && mv -f /usr/local/bin/backpack.mcnew /usr/local/bin/backpack && BP_OK=1; fi; fi; [ "$BP_OK" = "1" ])`, strings.Join(qList, " "), sshclient.ShQuote(bpTarGH))
+		} else if eng == "eztunnel" {
+			ezArch := "x86_64"
+			if srvArch == "arm64" {
+				ezArch = "aarch64"
+			}
+			ezBundleGH := "https://github.com/htzserv/MControl/releases/download/bundle-latest/eztunnel-linux-" + srvArch
+			ezTarGH := "https://github.com/B3hnamR/EZTunnel/releases/latest/download/eztunnel-linux-" + ezArch + ".tar.gz"
+			ezIR := ""
+			if irBase != "" {
+				ezIR = irBase + "/eztunnel-linux-" + srvArch
+			}
+			var rawList []string
+			if srv.Role == "iran" || strings.EqualFold(strings.TrimSpace(srv.CountryCode), "IR") {
+				rawList = dedupeNonEmpty(ezIR, ezBundleGH)
+			} else {
+				rawList = dedupeNonEmpty(ezBundleGH, ezIR)
+			}
+			qList := make([]string, 0, len(rawList))
+			for _, u := range rawList {
+				qList = append(qList, sshclient.ShQuote(u))
+			}
+			fallbackCmd = fmt.Sprintf(` || (EZ_D=$(mktemp -d); trap 'rm -rf "$EZ_D"' EXIT; EZ_OK=0; for _fu in %s; do if mc_fetch_file "$_fu" "$EZ_D/eztunnel" 8 25 0 && mc_elf_arch_ok "$EZ_D/eztunnel"; then install -m 755 "$EZ_D/eztunnel" /usr/local/bin/eztunnel.mcnew && mv -f /usr/local/bin/eztunnel.mcnew /usr/local/bin/eztunnel && EZ_OK=1 && break; fi; done; if [ "$EZ_OK" != "1" ] && mc_fetch_file %s "$EZ_D/ez.tgz" 8 40 0 && tar -xzf "$EZ_D/ez.tgz" -C "$EZ_D" 2>/dev/null; then _eb=$(find "$EZ_D" -maxdepth 4 -type f -name 'eztunnel' | head -n1); if [ -n "$_eb" ] && mc_elf_arch_ok "$_eb"; then install -m 755 "$_eb" /usr/local/bin/eztunnel.mcnew && mv -f /usr/local/bin/eztunnel.mcnew /usr/local/bin/eztunnel && EZ_OK=1; fi; fi; [ "$EZ_OK" = "1" ])`, strings.Join(qList, " "), sshclient.ShQuote(ezTarGH))
 		}
 		if req.Source == "master" {
 			if eng == "mpulse" {
@@ -1499,7 +1558,7 @@ done
 			eng = "bh"
 		}
 		validEng := map[string]bool{
-			"bh": true, "xray": true, "rathole": true, "paqet": true, "realm": true, "gost": true, "mpulse": true, "wattun": true,
+			"bh": true, "xray": true, "rathole": true, "paqet": true, "realm": true, "gost": true, "mpulse": true, "backpack": true, "eztunnel": true, "wattun": true,
 			"iperf3": true, "speedtest": true, "jq": true, "socat": true,
 		}
 		if !validEng[eng] {
@@ -1511,7 +1570,7 @@ done
 			extraRm = `rm -f /usr/local/bin/backhaul /usr/bin/backhaul 2>/dev/null || true;`
 		}
 		usrBinRm := ""
-		if eng == "bh" || eng == "xray" || eng == "rathole" || eng == "paqet" || eng == "realm" || eng == "gost" || eng == "mpulse" || eng == "wattun" || eng == "speedtest" {
+		if eng == "bh" || eng == "xray" || eng == "rathole" || eng == "paqet" || eng == "realm" || eng == "gost" || eng == "mpulse" || eng == "backpack" || eng == "eztunnel" || eng == "wattun" || eng == "speedtest" {
 			usrBinRm = fmt.Sprintf(`rm -f /usr/bin/%s 2>/dev/null || true;`, eng)
 		}
 		cmd = fmt.Sprintf(`echo "=== Uninstalling %[1]s ==="
@@ -1523,7 +1582,7 @@ echo " %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
 
 	case "uninstall_cores":
 		allowedCores := map[string]bool{
-			"bh": true, "backhaul": true, "xray": true, "rathole": true, "paqet": true, "realm": true, "gost": true, "mpulse": true, "wattun": true,
+			"bh": true, "backhaul": true, "xray": true, "rathole": true, "paqet": true, "realm": true, "gost": true, "mpulse": true, "backpack": true, "eztunnel": true, "wattun": true,
 		}
 		var targets []string
 		seenT := map[string]bool{}
@@ -1534,7 +1593,7 @@ echo " %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
 			}
 		}
 		if len(req.Engines) == 0 {
-			for _, b := range []string{"bh", "backhaul", "xray", "rathole", "paqet", "realm", "gost", "mpulse", "wattun"} {
+			for _, b := range []string{"bh", "backhaul", "xray", "rathole", "paqet", "realm", "gost", "mpulse", "backpack", "eztunnel", "wattun"} {
 				addT(b)
 			}
 		} else {
@@ -1564,7 +1623,7 @@ echo " %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
 		sb.WriteString(`echo "=== Removing selected core binaries (tunnels & configs preserved) ==="` + "\n")
 		for _, b := range targets {
 			fmt.Fprintf(&sb, "rm -f /usr/local/bin/%[1]s 2>/dev/null || true\n", b)
-			if b == "bh" || b == "backhaul" || b == "xray" || b == "rathole" || b == "paqet" || b == "realm" || b == "gost" || b == "mpulse" || b == "wattun" || b == "speedtest" {
+			if b == "bh" || b == "backhaul" || b == "xray" || b == "rathole" || b == "paqet" || b == "realm" || b == "gost" || b == "mpulse" || b == "backpack" || b == "eztunnel" || b == "wattun" || b == "speedtest" {
 				fmt.Fprintf(&sb, "rm -f /usr/bin/%[1]s 2>/dev/null || true\n", b)
 			}
 		}
@@ -1574,10 +1633,10 @@ echo " %[1]s removed cleanly."`, eng, usrBinRm, extraRm)
 
 	case "uninstall_bundles":
 		cmd = `echo "=== Removing all static bundles, tunnel engines & prerequisites ==="
-for b in bh backhaul xray rathole paqet realm iperf3 speedtest jq socat gost mpulse wattun wattun-wprobe; do
+for b in bh backhaul xray rathole paqet realm iperf3 speedtest jq socat gost mpulse backpack eztunnel wattun wattun-wprobe; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
 done
-for b in bh backhaul xray rathole paqet realm gost mpulse wattun wattun-wprobe speedtest; do
+for b in bh backhaul xray rathole paqet realm gost mpulse backpack eztunnel wattun wattun-wprobe speedtest; do
   rm -f "/usr/bin/$b" 2>/dev/null || true
 done
 rm -f /etc/modules-load.d/mcontrol.conf 2>/dev/null || true
@@ -1586,14 +1645,14 @@ echo " All bundles & engines removed cleanly."`
 
 	case "uninstall_tunnels":
 		cmd = `echo "=== Stopping & removing all tunnels, virtual interfaces & firewall rules ==="
-for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service /etc/systemd/system/gost*.service /etc/systemd/system/mpulse*.service /etc/systemd/system/wattun*.service; do
+for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service /etc/systemd/system/gost*.service /etc/systemd/system/mpulse*.service /etc/systemd/system/backpack*.service /etc/systemd/system/eztunnel*.service /etc/systemd/system/wattun*.service; do
   [ -e "$svc" ] || continue
   bn=$(basename "$svc")
   systemctl disable --now "$bn" >/dev/null 2>&1 || true
   rm -f "$svc" 2>/dev/null || true
 done
-rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid 2>/dev/null || true
-for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+|mpip_[0-9a-f]+)$/) print $2}'); do
+rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/backpack/mcontrol-tun-*.sock /run/mcontrol-ez-*.sock 2>/dev/null || true
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+|mpip_[0-9a-f]+|bp[0-9]+|bpawg[0-9]+|bpk[0-9]+|ez[0-9]+)$/) print $2}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true
   ip -6 tunnel del "$ifc" >/dev/null 2>&1 || true
@@ -1634,14 +1693,14 @@ echo " All tunnels, virtual interfaces & rules removed cleanly."`
 		sb.WriteString(`echo "=== Starting Server Clean Reset (Server Remains in MControl Panel) ==="` + "\n")
 		if req.RemoveTunnels {
 			sb.WriteString(`echo ">>> [1] Stopping & wiping all MControl / legacy tunnels & firewall rules..."
-for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service /etc/systemd/system/gost*.service /etc/systemd/system/mpulse*.service /etc/systemd/system/wattun*.service; do
+for svc in /etc/systemd/system/mcontrol-tun-*.service /etc/systemd/system/backhaul*.service /etc/systemd/system/rathole*.service /etc/systemd/system/paqet*.service /etc/systemd/system/realm*.service /etc/systemd/system/gost*.service /etc/systemd/system/mpulse*.service /etc/systemd/system/backpack*.service /etc/systemd/system/eztunnel*.service /etc/systemd/system/wattun*.service; do
   [ -e "$svc" ] || continue
   bn=$(basename "$svc")
   systemctl disable --now "$bn" >/dev/null 2>&1 || true
   rm -f "$svc" 2>/dev/null || true
 done
-rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/mc_bench_fw.list 2>/dev/null || true
-for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+|mpip_[0-9a-f]+)$/) print $2}'); do
+rm -rf /etc/mcontrol/tunnels /tmp/mc-bench-* /run/mc_bench_sink.pid /run/mc_bench_fw.list /run/backpack/mcontrol-tun-*.sock /run/mcontrol-ez-*.sock 2>/dev/null || true
+for ifc in $(ip -o link show 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); if($2 ~ /^(mctun[0-9]+|mcvip[0-9]+|sit_mctun[0-9]+|mcb[a-z0-9]+|sit_mcb[a-z0-9]+|wg_mc[0-9]+|mpl3_[0-9a-f]+|mpmsh_[0-9a-f]+|mpip_[0-9a-f]+|bp[0-9]+|bpawg[0-9]+|bpk[0-9]+|ez[0-9]+)$/) print $2}'); do
   ip link del "$ifc" >/dev/null 2>&1 || true
   ip tunnel del "$ifc" >/dev/null 2>&1 || true
   ip -6 tunnel del "$ifc" >/dev/null 2>&1 || true
@@ -1675,6 +1734,8 @@ pkill -9 -x paqet >/dev/null 2>&1 || true
 pkill -9 -x realm >/dev/null 2>&1 || true
 pkill -9 -x gost >/dev/null 2>&1 || true
 pkill -9 -x mpulse >/dev/null 2>&1 || true
+pkill -9 -x backpack >/dev/null 2>&1 || true
+pkill -9 -x eztunnel >/dev/null 2>&1 || true
 pkill -9 -x wattun >/dev/null 2>&1 || true
 echo " Tunnels, processes, occupied ports & firewall rules wiped."
 `)
@@ -1706,10 +1767,10 @@ echo " Panels cleanup complete."
 		}
 		if req.RemoveBundles {
 			sb.WriteString(`echo ">>> [3] Removing all static bundles, tunnel engines & prerequisites..."
-for b in bh backhaul xray rathole paqet realm iperf3 speedtest jq socat gost mpulse wattun wattun-wprobe; do
+for b in bh backhaul xray rathole paqet realm iperf3 speedtest jq socat gost mpulse backpack eztunnel wattun wattun-wprobe; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
 done
-for b in bh backhaul xray rathole paqet realm gost mpulse wattun wattun-wprobe speedtest; do
+for b in bh backhaul xray rathole paqet realm gost mpulse backpack eztunnel wattun wattun-wprobe speedtest; do
   rm -f "/usr/bin/$b" 2>/dev/null || true
 done
 rm -f /etc/modules-load.d/mcontrol.conf 2>/dev/null || true
@@ -1753,6 +1814,26 @@ echo " Peer Agent uninstall queued (server switched to SSH mode)."
 				if perr := h.pushSingleBinaryDirect(srv, localMP, "/usr/local/bin/mpulse"); perr == nil {
 					vr := h.runOnServer(srv, "/usr/local/bin/mpulse --version 2>&1 || true", 8*time.Second)
 					res = sshclient.Result{Output: res.Output + "\n--- Direct Push from Master (SSH/Peer) ---\n" + vr.Output + "\nmpulse installed cleanly (" + srvArch + ")."}
+					req.Source = "master-push"
+				} else {
+					res = sshclient.Result{Output: res.Output + "\n--- Direct Push Failed: " + perr.Error(), Err: perr}
+				}
+			}
+		} else if req.Action == "engine" && strings.EqualFold(strings.TrimSpace(req.Engine), "backpack") {
+			if localBP, berr := h.ensureBackPackCachedOnMaster(srvArch); berr == nil {
+				if perr := h.pushSingleBinaryDirect(srv, localBP, "/usr/local/bin/backpack"); perr == nil {
+					vr := h.runOnServer(srv, "/usr/local/bin/backpack -v 2>&1 || true", 8*time.Second)
+					res = sshclient.Result{Output: res.Output + "\n--- Direct Push from Master (SSH/Peer) ---\n" + vr.Output + "\nbackpack installed cleanly (" + srvArch + ")."}
+					req.Source = "master-push"
+				} else {
+					res = sshclient.Result{Output: res.Output + "\n--- Direct Push Failed: " + perr.Error(), Err: perr}
+				}
+			}
+		} else if req.Action == "engine" && strings.EqualFold(strings.TrimSpace(req.Engine), "eztunnel") {
+			if localEZ, eerr := h.ensureEZTunnelCachedOnMaster(srvArch); eerr == nil {
+				if perr := h.pushSingleBinaryDirect(srv, localEZ, "/usr/local/bin/eztunnel"); perr == nil {
+					vr := h.runOnServer(srv, "/usr/local/bin/eztunnel --version 2>&1 || true", 8*time.Second)
+					res = sshclient.Result{Output: res.Output + "\n--- Direct Push from Master (SSH/Peer) ---\n" + vr.Output + "\neztunnel installed cleanly (" + srvArch + ")."}
 					req.Source = "master-push"
 				} else {
 					res = sshclient.Result{Output: res.Output + "\n--- Direct Push Failed: " + perr.Error(), Err: perr}
@@ -1854,6 +1935,8 @@ func (h *Handler) handleCacheUpload(w http.ResponseWriter, r *http.Request) {
 		"rathole": "engines/rathole",
 		"paqet":    "engines/paqet",
 		"mpulse":   "engines/mpulse",
+		"backpack": "engines/backpack",
+		"eztunnel": "engines/eztunnel",
 		"wattun":   "engines/wattun",
 		"curl":     "engines/curl",
 		"unzip":    "engines/unzip",
@@ -2246,7 +2329,7 @@ func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 
 func evaluateBinInfo(installed map[string]bool, versions, latest map[string]string) (bool, []string, []string) {
 	// Only check core tunnel engines for missing/outdated updates — prerequisites are never auto-flagged yellow.
-	verCheckedKeys := []string{"mpulse", "wattun", "backhaul", "xray", "rathole", "paqet"}
+	verCheckedKeys := []string{"mpulse", "backpack", "eztunnel", "wattun", "backhaul", "xray", "rathole", "paqet"}
 	outdated := []string{}
 	missing := []string{}
 	for _, k := range verCheckedKeys {
@@ -2290,6 +2373,8 @@ func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string)
 		"gost":      getP(28) == "1",
 		"mpulse":    getP(30) == "1",
 		"wattun":    getP(32) == "1",
+		"backpack":  getP(34) == "1",
+		"eztunnel":  getP(36) == "1",
 		"kernel":    getP(9) == "1",
 		"agent":     getP(10) == "1",
 		"xray":      getP(11) == "1",
@@ -2306,6 +2391,8 @@ func (h *Handler) inspectOneServerBins(srv *db.Server, latest map[string]string)
 		"gost":      getP(29),
 		"mpulse":    getP(31),
 		"wattun":    getP(33),
+		"backpack":  getP(35),
+		"eztunnel":  getP(37),
 		"iperf3":    getP(17),
 		"speedtest": getP(18),
 		"jq":        getP(19),
@@ -2544,6 +2631,8 @@ type liveEngineSpec struct {
 
 var stage1EngineSpecs = []liveEngineSpec{
 	{Key: "mpulse", Bin: "mpulse", Label: "MPulse"},
+	{Key: "backpack", Bin: "backpack", Label: "BackPack"},
+	{Key: "eztunnel", Bin: "eztunnel", Label: "EZTunnel"},
 	{Key: "wattun", Bin: "wattun", Label: "WatTunnel"},
 	{Key: "backhaul", Bin: "bh", Label: "Backhaul"},
 	{Key: "rathole", Bin: "rathole", Label: "Rathole"},
@@ -2564,7 +2653,7 @@ var allLiveEngineSpecs = append(append([]liveEngineSpec(nil), stage1EngineSpecs.
 
 func isStage1TunnelEngine(key string) bool {
 	switch strings.ToLower(strings.TrimSpace(key)) {
-	case "mpulse", "wattun", "backhaul", "bh", "rathole", "paqet", "xray":
+	case "mpulse", "backpack", "eztunnel", "wattun", "backhaul", "bh", "rathole", "paqet", "xray":
 		return true
 	}
 	return false
@@ -3032,7 +3121,7 @@ mc_fetch_file %[2]s "%[1]s/bundle.tar.gz" 8 60 1 && tar -tzf "%[1]s/bundle.tar.g
 			j.Stage = "Clean Install: removing all previous engine binaries (tunnels kept)..."
 			j.StageFa = "کلین اینستال: حذف کامل موتورهای قبلی (تانل‌ها حفظ می‌شوند)..."
 		})
-		wipeCmd := fmt.Sprintf(`for b in bh backhaul rathole paqet mpulse xray wattun wattun-wprobe eztunnel; do
+		wipeCmd := fmt.Sprintf(`for b in bh backhaul rathole paqet mpulse backpack eztunnel xray wattun wattun-wprobe; do
   rm -f "/usr/local/bin/$b" 2>/dev/null || true
   if [ -f "%s/bin/$b" ] && [ -f "/usr/bin/$b" ]; then
     rm -f "/usr/bin/$b" 2>/dev/null || true
@@ -3188,7 +3277,7 @@ fi`, sshclient.ShQuote(ghStandalone), mirrorListStr)
 			if masterSingleURL != "" {
 				fallbackSingle = fmt.Sprintf(`if [ ! -s "$SRC" ]; then mc_fetch_file %s "$SRC" 8 25 1 || rm -f "$SRC"; fi`, sshclient.ShQuote(masterSingleURL))
 			}
-			if sp.Bin == "wattun" || sp.Bin == "bh" || sp.Bin == "xray" || sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" {
+			if sp.Bin == "wattun" || sp.Bin == "backpack" || sp.Bin == "eztunnel" || sp.Bin == "bh" || sp.Bin == "xray" || sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" {
 				ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + sp.Bin + "-linux-" + srvArch
 				irStandalone := ""
 				if irBase != "" {
@@ -3205,6 +3294,33 @@ fi`, sshclient.ShQuote(ghStandalone), mirrorListStr)
 if [ ! -s "$SRC" ]; then
   mc_fetch_file %s "$SRC" 8 25 0 || rm -f "$SRC"
 fi`, sshclient.ShQuote(su))
+				}
+				if sp.Bin == "backpack" {
+					bpTar := "https://github.com/AminMGMT/BackPack/releases/latest/download/backpack_linux_" + srvArch + ".tar.gz"
+					fallbackSingle += fmt.Sprintf(`
+if [ ! -s "$SRC" ] || ! mc_elf_arch_ok "$SRC"; then
+  _BPD=$(mktemp -d)
+  if mc_fetch_file %s "$_BPD/bp.tgz" 8 40 0 && tar -xzf "$_BPD/bp.tgz" -C "$_BPD" 2>/dev/null; then
+    _BB=$(find "$_BPD" -maxdepth 3 -type f -name 'backpack' | head -n1)
+    [ -n "$_BB" ] && mc_elf_arch_ok "$_BB" && cp -f "$_BB" "$SRC"
+  fi
+  rm -rf "$_BPD"
+fi`, sshclient.ShQuote(bpTar))
+				} else if sp.Bin == "eztunnel" {
+					ezArch := "x86_64"
+					if srvArch == "arm64" {
+						ezArch = "aarch64"
+					}
+					ezTar := "https://github.com/B3hnamR/EZTunnel/releases/latest/download/eztunnel-linux-" + ezArch + ".tar.gz"
+					fallbackSingle += fmt.Sprintf(`
+if [ ! -s "$SRC" ] || ! mc_elf_arch_ok "$SRC"; then
+  _EZD=$(mktemp -d)
+  if mc_fetch_file %s "$_EZD/ez.tgz" 8 40 0 && tar -xzf "$_EZD/ez.tgz" -C "$_EZD" 2>/dev/null; then
+    _EB=$(find "$_EZD" -maxdepth 4 -type f -name 'eztunnel' | head -n1)
+    [ -n "$_EB" ] && mc_elf_arch_ok "$_EB" && cp -f "$_EB" "$SRC"
+  fi
+  rm -rf "$_EZD"
+fi`, sshclient.ShQuote(ezTar))
 				}
 			}
 		}
@@ -3343,6 +3459,10 @@ raw="$rv"`
 			verExtract = `raw=$(timeout 2 "$TARGET" -V 2>&1 | head -n 1 || true)`
 		case "wattun":
 			verExtract = `raw=$(timeout 2 "$TARGET" -version 2>&1 || true)`
+		case "backpack":
+			verExtract = `raw=$(timeout 2 "$TARGET" -v 2>&1 | head -n 1 || true)`
+		case "eztunnel":
+			verExtract = `raw=$(timeout 2 "$TARGET" --version 2>&1 | head -n 1 || true)`
 		case "mpulse":
 			verExtract = `raw=$(timeout 2 "$TARGET" --version 2>&1 | head -n 1 || true)`
 		case "curl":
@@ -3406,6 +3526,8 @@ if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
     unzip)       EXEC_OUT=$(timeout 2 "$TARGET" -v 2>&1); EXEC_RC=$? ;;
     gost)        EXEC_OUT=$(timeout 2 "$TARGET" -V 2>&1); EXEC_RC=$? ;;
     mpulse)      EXEC_OUT=$(timeout 2 "$TARGET" --version 2>&1); EXEC_RC=$? ;;
+    backpack)    EXEC_OUT=$(timeout 2 "$TARGET" -v 2>&1); EXEC_RC=$? ;;
+    eztunnel)    EXEC_OUT=$(timeout 2 "$TARGET" --version 2>&1); EXEC_RC=$? ;;
     wattun)      EXEC_OUT=$(timeout 2 "$TARGET" -version 2>&1); EXEC_RC=$? ;;
     curl)        EXEC_OUT=$(timeout 2 "$TARGET" --version 2>&1); EXEC_RC=$? ;;
     *)           EXEC_OUT=$(timeout 2 "$TARGET" --version 2>&1); EXEC_RC=$? ;;
@@ -3441,6 +3563,46 @@ fi
 			}
 			if strings.HasPrefix(ln, "MC_ENG_FAIL|") {
 				engErr = strings.TrimSpace(strings.TrimPrefix(ln, "MC_ENG_FAIL|"))
+			}
+		}
+		// Guaranteed fallback for BackPack: push binary directly from Master over SSH/Peer if remote fetch failed!
+		if !engOK && sp.Bin == "backpack" && !checkPausedOrCanceled() {
+			updateJob(func(j *ServerLiveSetupJob) {
+				j.Stage = "Pushing BackPack directly from Master over SSH/Peer..."
+				j.StageFa = "انتقال مستقیم BackPack از سرور مستر..."
+			})
+			if localBP, berr := h.ensureBackPackCachedOnMaster(srvArch); berr == nil {
+				if perr := h.pushSingleBinaryDirect(srv, localBP, "/usr/local/bin/backpack"); perr == nil {
+					vr := h.runOnServer(srv, `timeout 2 /usr/local/bin/backpack -v 2>&1 | head -n 1 | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1`, 8*time.Second)
+					engOK = true
+					engVer = strings.TrimSpace(vr.Output)
+					if engVer == "" {
+						engVer = "OK"
+					}
+					engErr = ""
+				} else {
+					engErr = "direct push failed: " + perr.Error()
+				}
+			}
+		}
+		// Guaranteed fallback for EZTunnel: push binary directly from Master over SSH/Peer if remote fetch failed!
+		if !engOK && sp.Bin == "eztunnel" && !checkPausedOrCanceled() {
+			updateJob(func(j *ServerLiveSetupJob) {
+				j.Stage = "Pushing EZTunnel directly from Master over SSH/Peer..."
+				j.StageFa = "انتقال مستقیم EZTunnel از سرور مستر..."
+			})
+			if localEZ, eerr := h.ensureEZTunnelCachedOnMaster(srvArch); eerr == nil {
+				if perr := h.pushSingleBinaryDirect(srv, localEZ, "/usr/local/bin/eztunnel"); perr == nil {
+					vr := h.runOnServer(srv, `timeout 2 /usr/local/bin/eztunnel --version 2>&1 | head -n 1 | grep -oE 'v?[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n 1`, 8*time.Second)
+					engOK = true
+					engVer = strings.TrimSpace(vr.Output)
+					if engVer == "" {
+						engVer = "OK"
+					}
+					engErr = ""
+				} else {
+					engErr = "direct push failed: " + perr.Error()
+				}
 			}
 		}
 		// Guaranteed fallback for WatTunnel: if mirror/GitHub/bundle failed on target server, push binary directly from Master over SSH/Peer!
@@ -3663,6 +3825,135 @@ func (h *Handler) pushCachedBundleDirect(srv *db.Server, localBundlePath, stageD
 		return fmt.Errorf("extract pushed bundle: %w", res.Err)
 	}
 	return nil
+}
+
+// extractTarGzBinaryToFile extracts the first regular file whose basename equals binName
+// from a .tar.gz archive on disk and writes it atomically to destPath.
+func extractTarGzBinaryToFile(tarPath, binName, destPath string) error {
+	f, err := os.Open(tarPath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return err
+	}
+	defer gz.Close()
+	tr := tar.NewReader(gz)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		if hdr.Typeflag != tar.TypeReg {
+			continue
+		}
+		if filepath.Base(hdr.Name) != binName {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(destPath), 0750); err != nil {
+			return err
+		}
+		tmp := destPath + ".tmp"
+		out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755)
+		if err != nil {
+			return err
+		}
+		_, copyErr := io.Copy(out, tr)
+		closeErr := out.Close()
+		if copyErr != nil {
+			_ = os.Remove(tmp)
+			return copyErr
+		}
+		if closeErr != nil {
+			_ = os.Remove(tmp)
+			return closeErr
+		}
+		return os.Rename(tmp, destPath)
+	}
+	return fmt.Errorf("binary %q not found inside archive", binName)
+}
+
+// ensureBackPackCachedOnMaster caches the latest official BackPack binary (amd64/arm64) on Master.
+func (h *Handler) ensureBackPackCachedOnMaster(arch string) (string, error) {
+	a := normalizeLinuxArch(arch)
+	rel := "engines/backpack-" + a
+	full := filepath.Join(h.cacheDir(), filepath.FromSlash(rel))
+	if isELFForArch(full, a) {
+		if fi, err := os.Stat(full); err == nil && time.Since(fi.ModTime()) < 20*time.Minute {
+			return full, nil
+		}
+	}
+	st := h.store.GetSettings()
+	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
+	bpMirror := ""
+	if irBase != "" {
+		bpMirror = irBase + "/backpack-linux-" + a
+	}
+	bpBundleGH := "https://github.com/htzserv/MControl/releases/download/bundle-latest/backpack-linux-" + a
+	validate := func(p string) bool { return isELFForArch(p, a) }
+	if err := h.ensureCachedFileValidated(true, rel, validate, bpBundleGH, bpMirror); err == nil {
+		return full, nil
+	}
+	tarRel := "engines/backpack-" + a + ".tar.gz"
+	tarPath := filepath.Join(h.cacheDir(), filepath.FromSlash(tarRel))
+	bpTarGH := "https://github.com/AminMGMT/BackPack/releases/latest/download/backpack_linux_" + a + ".tar.gz"
+	if err := h.ensureCachedFileEx(true, tarRel, bpTarGH); err == nil {
+		if exErr := extractTarGzBinaryToFile(tarPath, "backpack", full); exErr == nil && isELFForArch(full, a) {
+			_ = os.Remove(tarPath)
+			return full, nil
+		}
+		_ = os.Remove(tarPath)
+	}
+	if isELFForArch(full, a) {
+		return full, nil
+	}
+	return "", fmt.Errorf("failed to download BackPack binary for %s", a)
+}
+
+// ensureEZTunnelCachedOnMaster caches the latest official EZTunnel binary (amd64/arm64) on Master.
+func (h *Handler) ensureEZTunnelCachedOnMaster(arch string) (string, error) {
+	a := normalizeLinuxArch(arch)
+	rel := "engines/eztunnel-" + a
+	full := filepath.Join(h.cacheDir(), filepath.FromSlash(rel))
+	if isELFForArch(full, a) {
+		if fi, err := os.Stat(full); err == nil && time.Since(fi.ModTime()) < 20*time.Minute {
+			return full, nil
+		}
+	}
+	st := h.store.GetSettings()
+	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
+	ezMirror := ""
+	if irBase != "" {
+		ezMirror = irBase + "/eztunnel-linux-" + a
+	}
+	ezBundleGH := "https://github.com/htzserv/MControl/releases/download/bundle-latest/eztunnel-linux-" + a
+	validate := func(p string) bool { return isELFForArch(p, a) }
+	if err := h.ensureCachedFileValidated(true, rel, validate, ezBundleGH, ezMirror); err == nil {
+		return full, nil
+	}
+	ezArch := "x86_64"
+	if a == "arm64" {
+		ezArch = "aarch64"
+	}
+	tarRel := "engines/eztunnel-" + a + ".tar.gz"
+	tarPath := filepath.Join(h.cacheDir(), filepath.FromSlash(tarRel))
+	ezTarGH := "https://github.com/B3hnamR/EZTunnel/releases/latest/download/eztunnel-linux-" + ezArch + ".tar.gz"
+	if err := h.ensureCachedFileEx(true, tarRel, ezTarGH); err == nil {
+		if exErr := extractTarGzBinaryToFile(tarPath, "eztunnel", full); exErr == nil && isELFForArch(full, a) {
+			_ = os.Remove(tarPath)
+			return full, nil
+		}
+		_ = os.Remove(tarPath)
+	}
+	if isELFForArch(full, a) {
+		return full, nil
+	}
+	return "", fmt.Errorf("failed to download EZTunnel binary for %s", a)
 }
 
 // ensureWatTunnelCachedOnMaster caches the latest official WatTunnel binary (amd64/arm64) on Master.

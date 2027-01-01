@@ -175,7 +175,7 @@ func parseIperfMbps(out string) float64 {
 const deepWipeBenchScript = `for pf in /run/mc_bench_sink.pid /tmp/mc-bench-*/*.pid; do
   [ -f "$pf" ] || continue
   _p=$(cat "$pf" 2>/dev/null | tr -dc '0-9')
-  if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|wattun|bh|backhaul|rathole|gost|paqet'; then
+  if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|backpack|eztunnel|wattun|bh|backhaul|rathole|gost|paqet'; then
     kill -9 "$_p" 2>/dev/null || true
   fi
 done
@@ -1221,6 +1221,14 @@ func (h *Handler) handleBenchmarkStart(w http.ResponseWriter, r *http.Request) {
 			{Engine: "wattun", Transport: "wss", IPMode: "v4", Underlay: "ip", Label: "WatTunnel WSS"},
 			{Engine: "wattun", Transport: "tcp-rev", IPMode: "v4", Underlay: "ip", Label: "WatTunnel TCP-Rev"},
 			{Engine: "wattun", Transport: "udp-hop", IPMode: "v4", Underlay: "ip", Label: "WatTunnel UDP-Hop"},
+			{Engine: "backpack", Transport: "stealth", IPMode: "v4", Underlay: "ip", Label: "BackPack Stealth (Reverse)"},
+			{Engine: "backpack", Transport: "tcpmux-stealth+", IPMode: "v4", Underlay: "ip", Label: "BackPack TCPMUX Stealth+ (Reverse)"},
+			{Engine: "backpack", Transport: "l3-pck", IPMode: "v4", Underlay: "ip", Label: "BackPack L3-PCK (Direct)"},
+			{Engine: "backpack", Transport: "kcp", IPMode: "v4", Underlay: "ip", Label: "BackPack KCP+FEC (Reverse)"},
+			{Engine: "eztunnel", Transport: "reality", IPMode: "v4", Underlay: "ip", Label: "EZTunnel REALITY (Reverse)"},
+			{Engine: "eztunnel", Transport: "reality-dir", IPMode: "v4", Underlay: "ip", Label: "EZTunnel REALITY (Direct)"},
+			{Engine: "eztunnel", Transport: "xhttps", IPMode: "v4", Underlay: "ip", Label: "EZTunnel XHTTPS (Reverse)"},
+			{Engine: "eztunnel", Transport: "grpc-dir", IPMode: "v4", Underlay: "ip", Label: "EZTunnel gRPC (Direct)"},
 			{Engine: "mpulse", Transport: "pulse-mtls", IPMode: "v4", Underlay: "ip", Label: "MTLS Direct (Zero-Copy BBR)"},
 			{Engine: "mpulse", Transport: "pulse-reality", IPMode: "v4", Underlay: "ip", Label: "MReality Reverse (Zero-Copy BBR)"},
 			{Engine: "mpulse", Transport: "pulse-realitymux", IPMode: "v4", Underlay: "ip", Label: "MPulse REALITYMUX (BBR)"},
@@ -1406,7 +1414,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 
 		modeEff := c.IPMode
 		skipReason := ""
-		needBin := map[string]string{"mpulse": "mpulse", "wattun": "wattun", "backhaul": "bh", "rathole": "rathole", "paqet": "paqet", "gost": "gost"}[c.Engine]
+		needBin := map[string]string{"mpulse": "mpulse", "backpack": "backpack", "eztunnel": "eztunnel", "wattun": "wattun", "backhaul": "bh", "rathole": "rathole", "paqet": "paqet", "gost": "gost"}[c.Engine]
 		if needBin != "" && (!irBenchTools[needBin] || !frBenchTools[needBin]) {
 			miss := "both servers"
 			if irBenchTools[needBin] && !frBenchTools[needBin] {
@@ -1419,8 +1427,11 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 		}
 		isKernelCand := c.Engine == "gre" || c.Engine == "ip6gre" || c.Engine == "ipip" || c.Engine == "vxlan"
 		isEphemDirect := c.Engine == "backhaul" || c.Engine == "rathole"
-		isRawUDP := (c.Engine == "backhaul" && strings.EqualFold(c.Transport, "udp")) || (c.Engine == "mpulse" && mpulseIsUDPOnly(c.Transport))
-		isUDPCarrier := isRawUDP || strings.EqualFold(c.Transport, "kcp") || strings.EqualFold(c.Transport, "kcpmux") || strings.EqualFold(c.Transport, "quic") || strings.EqualFold(c.Transport, "quicmux") || (c.Engine == "mpulse" && normalizeMPulseTransport(c.Transport).UDPBased)
+		isRawUDP := (c.Engine == "backhaul" && strings.EqualFold(c.Transport, "udp")) || (c.Engine == "mpulse" && mpulseIsUDPOnly(c.Transport)) || (c.Engine == "backpack" && backpackIsUDPOnly(c.Transport))
+		isUDPCarrier := isRawUDP || strings.EqualFold(c.Transport, "kcp") || strings.EqualFold(c.Transport, "kcpmux") || strings.EqualFold(c.Transport, "quic") || strings.EqualFold(c.Transport, "quicmux") ||
+			(c.Engine == "mpulse" && normalizeMPulseTransport(c.Transport).UDPBased) ||
+			(c.Engine == "backpack" && backpackIsUDPBased(c.Transport)) ||
+			(c.Engine == "eztunnel" && eztunnelIsUDPBased(c.Transport))
 
 		// IPv6 availability & dual-stack adaptation (GRE 6-to-4 runs over IPv4 SIT and never requires IPv6!)
 		if (modeEff == "v6" || modeEff == "6to6" || c.Engine == "ip6gre") && modeEff != "6to4" {
@@ -1577,7 +1588,7 @@ func (h *Handler) runBenchmarkJob(iran, foreign *db.Server, profile string, fixe
 		teardownCand := fmt.Sprintf(`for _pf in %[1]s/sink.pid %[1]s/tun.pid; do
   if [ -f "$_pf" ]; then
     _p=$(cat "$_pf" 2>/dev/null | tr -dc '0-9')
-    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|wattun|bh|backhaul|rathole|gost|paqet'; then
+    if [ -n "$_p" ] && [ "$_p" -gt 1 ] && tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null | grep -qiE 'python|mpulse|backpack|eztunnel|wattun|bh|backhaul|rathole|gost|paqet'; then
       kill -9 "$_p" 2>/dev/null || true
     fi
   fi
@@ -1585,9 +1596,13 @@ done
 rm -rf %[1]s 2>/dev/null || true
 systemctl disable --now mcontrol-tun-%[2]d.service 2>/dev/null || true
 [ -x /etc/mcontrol/tunnels/mcontrol-tun-%[2]d-stop.sh ] && /etc/mcontrol/tunnels/mcontrol-tun-%[2]d-stop.sh 2>/dev/null || true
-rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* 2>/dev/null || true
+rm -f /etc/systemd/system/mcontrol-tun-%[2]d.service /etc/mcontrol/tunnels/mcontrol-tun-%[2]d[.-]* /run/backpack/mcontrol-tun-%[2]d.bp.sock /run/mcontrol-ez-%[2]d.sock 2>/dev/null || true
 ip link del mctun%[2]d 2>/dev/null || true
 ip link del mcvip%[2]d 2>/dev/null || true
+ip link del bp%[2]d 2>/dev/null || true
+ip link del bpawg%[2]d 2>/dev/null || true
+ip link del bpk%[2]d 2>/dev/null || true
+ip link del ez%[2]d 2>/dev/null || true
 ip tunnel del mctun%[2]d 2>/dev/null || true
 ip link del sit_mctun%[2]d 2>/dev/null || true
 ip tunnel del sit_mctun%[2]d 2>/dev/null || true
@@ -1685,12 +1700,12 @@ echo "SINK_ERR=$(tail -n 2 %[1]s/sink.log 2>/dev/null | tr '\n' ' ')"
 				*sp = strings.ReplaceAll(*sp, "200>/run/mc-ipt.lock", "200>/run/mc-pt-ipt.lock")
 			}
 			fwOpen := benchFwOpenScript(candCtrlPort, fwTag, true)
-			if c.Engine == "gost" || (c.Engine == "mpulse" && mpulseBaseNeedsForeignFirst(c.Transport)) || (c.Engine == "wattun" && wattunBaseNeedsForeignFirst(c.Transport)) {
+			if tunnelBaseNeedsForeignFirst(c.Engine, c.Transport) {
 				rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)
 				if rF.Err == nil {
 					rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
 				}
-			} else if (c.Engine == "mpulse" && !mpulseIsKernelTransport(c.Transport)) || (c.Engine == "wattun" && !wattunBaseNeedsForeignFirst(c.Transport)) {
+			} else if tunnelBaseNeedsIranFirst(c.Engine, c.Transport) {
 				rI = h.runOnServer(iran, benchBasePrep+fwOpen+iranDeploy, 22*time.Second)
 				if rI.Err == nil {
 					rF = h.runOnServer(foreign, benchBasePrep+fwOpen+forDeploy, 22*time.Second)
@@ -1785,6 +1800,10 @@ sleep 0.6`, dir, ssFlag, ssCol, candDataPort)
 			targetHost = ephemSub + ".2"
 		} else if c.Engine == "mpulse" && mpulseIsKernelTransport(c.Transport) {
 			targetHost = mpulseFirstExitVIP(ephemTok, ephemID)
+		} else if c.Engine == "backpack" && normalizeBackPackTransport(c.Transport).HasIface {
+			_, targetHost = backpackTunnelIPs(ephemID, normalizeBackPackTransport(c.Transport).Mode)
+		} else if c.Engine == "eztunnel" && normalizeEZTunnelTransport(c.Transport).IsTun {
+			_, targetHost = eztunnelTunIPs(ephemID)
 		}
 
 		workers := 6

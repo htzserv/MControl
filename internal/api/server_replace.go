@@ -299,6 +299,12 @@ func (h *Handler) handleServerReplaceLiveStart(w http.ResponseWriter, r *http.Re
 							needKernel = true
 						}
 					}
+					if engLow == "backpack" && normalizeBackPackTransport(tu.Transport).HasIface {
+						needKernel = true
+					}
+					if engLow == "eztunnel" && normalizeEZTunnelTransport(tu.Transport).Raw {
+						needKernel = true
+					}
 				}
 			}
 		}
@@ -1458,12 +1464,12 @@ func (h *Handler) executeServerReplaceLiveJob(
 				iranCmd, forCmd := buildTunnelDeployScripts(&tu, iranSrv, forSrv, portList, h.panelInstanceID())
 
 				var resIran, resFor sshclient.Result
-				if tu.Engine == "gost" || tu.Engine == "paqet" || (tu.Engine == "mpulse" && mpulseIsDirect(&tu)) || (tu.Engine == "wattun" && !wattunIsReverse(&tu)) {
+				if tunnelNeedsForeignFirst(&tu) {
 					resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)
 					if resFor.Err == nil {
 						resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 					}
-				} else if tu.Engine == "mpulse" || tu.Engine == "rathole" || tu.Engine == "backhaul" || (tu.Engine == "wattun" && wattunIsReverse(&tu)) {
+				} else if tunnelNeedsIranFirst(&tu) {
 					resIran = h.runOnServer(iranSrv, iranCmd, 60*time.Second)
 					if resIran.Err == nil {
 						resFor = h.runOnServer(forSrv, forCmd, 60*time.Second)

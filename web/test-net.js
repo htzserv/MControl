@@ -28,11 +28,44 @@ let NET_UI = {
 
 function mpulseCatOf(tr, ex) {
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
-  if (['hybrid', 'udp-game', 'udpsmux', 'udp', 'pulse-udp', 'mhybrid', 'mudp'].includes(t)) return 'mpulse_gaming';
+  if (t.endsWith('-rev')) return 'mpulse_rev';
+  if (t.endsWith('-dir') || t.endsWith('-direct')) return 'mpulse_direct';
   if (['pulse-ipip', 'pulse-l3', 'pulse-mesh', 'pulse-mtls', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'mxlan', 'mtls', 'mgrpc', 'mws', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
-  if (['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-xhttpmux', 'pulse-tlsmux', 'pulse-kcpmux', 'udpmux', 'tcp-mux', 'tls-mux'].includes(t) || t.endsWith('mux')) return 'mpulse_mux';
-  if (ex && String(ex.preset || '').toLowerCase() === 'gaming') return 'mpulse_gaming';
   return 'mpulse_rev';
+}
+function backpackCatOf(tr) {
+  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  if (t.startsWith('l3-') || t.startsWith('kernel-') || t === 'awg' || t === 'amneziawg' || t === 'bp-awg' || t.endsWith('-dir') || t.endsWith('-direct')) return 'backpack_direct';
+  return 'backpack_rev';
+}
+function eztunnelCatOf(tr) {
+  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  if (t.endsWith('-dir') || t.endsWith('-direct') || ['raw-tls', 'fec-raw', 'fec-raw-gaming', 'icmp', 'raw-tun', 'tun'].includes(t)) return 'eztunnel_direct';
+  return 'eztunnel_rev';
+}
+function wattunCatOf(tr, ex) {
+  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  if (t.endsWith('-rev') || (ex && ex.wat_reverse)) return 'wattun_rev';
+  return 'wattun_direct';
+}
+function canonicalEngineOf(uiEng) {
+  const u = String(uiEng || '').toLowerCase();
+  if (u.startsWith('mpulse_')) return 'mpulse';
+  if (u.startsWith('backpack_')) return 'backpack';
+  if (u.startsWith('eztunnel_')) return 'eztunnel';
+  if (u.startsWith('wattun_')) return 'wattun';
+  if (u === 'backhaul_mux' || u === 'backhaul_rev') return 'backhaul';
+  if (u === 'rathole_rev') return 'rathole';
+  return u;
+}
+function uiEngineCatOf(eng, tr, ex) {
+  const e = String(eng || '').toLowerCase();
+  if (e === 'mpulse') return mpulseCatOf(tr, ex);
+  if (e === 'backpack') return backpackCatOf(tr);
+  if (e === 'eztunnel') return eztunnelCatOf(tr);
+  if (e === 'wattun') return wattunCatOf(tr, ex);
+  if (e === 'ip6gre') return 'gre';
+  return e;
 }
 
 const TX_TUN_COLORS = {
@@ -61,8 +94,12 @@ const TX_TUN_COLORS = {
   'paqet:kcp': ['#FDE047', '#854D0E'],
   'gost:grpc': ['#A3E635', '#4D7C0F'], 'gost:mtls': ['#BEF264', '#3F6212'], 'gost:mwss': ['#84CC16', '#365314'],
   'gost:quic': ['#D9F99D', '#65A30D'], 'gost:tls': ['#93C572', '#4F7942'], 'gost:wss': ['#86EFAC', '#166534'],
-  'mpulse_direct': ['#38A3FF', '#0052CC'], 'mpulse_gaming': ['#818CF8', '#4338CA'], 'mpulse_rev': ['#FACC15', '#A16207'], 'mpulse_mux': ['#FF4D6D', '#DC143C'],
-  mpulse: ['#FACC15', '#A16207'], wattun: ['#38BDF8', '#0369A1'], backhaul: ['#FB923C', '#C2410C'], rathole: ['#E2E8F0', '#1E293B'],
+  'mpulse_direct': ['#38A3FF', '#0052CC'], 'mpulse_rev': ['#FACC15', '#A16207'],
+  'backpack_direct': ['#10B981', '#047857'], 'backpack_rev': ['#34D399', '#065F46'],
+  'eztunnel_direct': ['#C084FC', '#7E22CE'], 'eztunnel_rev': ['#E879F9', '#A21CAF'],
+  'wattun_direct': ['#38BDF8', '#0369A1'], 'wattun_rev': ['#818CF8', '#4338CA'],
+  mpulse: ['#FACC15', '#A16207'], backpack: ['#10B981', '#047857'], eztunnel: ['#C084FC', '#7E22CE'],
+  wattun: ['#38BDF8', '#0369A1'], backhaul: ['#FB923C', '#C2410C'], rathole: ['#E2E8F0', '#1E293B'],
   paqet: ['#FDE047', '#854D0E'], gost: ['#A3E635', '#4D7C0F'], gre: ['#94A3B8', '#475569'], ip6gre: ['#CBD5E1', '#334155'],
   vxlan: ['#A1A1AA', '#52525B'], ipip: ['#D6D3D1', '#57534E'], wireguard: ['#FB7185', '#881337']
 };
@@ -71,9 +108,9 @@ function engBadgePair(eng, tr, ex) {
   const e = String(eng || '').toLowerCase();
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
   if (TX_TUN_COLORS[e + ':' + t]) return TX_TUN_COLORS[e + ':' + t];
-  if (e === 'mpulse') {
-    const cat = mpulseCatOf(t, ex);
-    return TX_TUN_COLORS[cat] || TX_TUN_COLORS.mpulse;
+  if (e === 'mpulse' || e === 'backpack' || e === 'eztunnel' || e === 'wattun') {
+    const cat = uiEngineCatOf(e, t, ex);
+    return TX_TUN_COLORS[cat] || TX_TUN_COLORS[e];
   }
   return TX_TUN_COLORS[e] || ['#38A3FF', '#0052CC'];
 }
@@ -98,8 +135,18 @@ function txEngPillInfo(eng, tr, ipm, ex) {
       'pulse-realitymux': 'MREALITY-MUX', 'pulse-xhttpsmux': 'MXHTTPS-MUX', 'pulse-xhttpmux': 'MXHTTP-MUX',
       'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'udpmux': 'MUDPMUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'TLS-MUX'
     }[t] || (t ? ('M' + t.replace(/^pulse-/, '').toUpperCase()) : 'MPULSE');
-    const fam = { mpulse_direct: 'MPulse Direct', mpulse_gaming: 'MPulse Gaming', mpulse_rev: 'MPulse Reverse', mpulse_mux: 'MPulse MUX' }[mpulseCatOf(t, ex)] || 'MPulse';
+    const fam = { mpulse_direct: 'MPulse Direct', mpulse_rev: 'MPulse Reverse' }[mpulseCatOf(t, ex)] || 'MPulse';
     return { text: mpShort + ipSfx, title: fam + ' · ' + mpShort + ipSfx };
+  }
+  if (e === 'backpack') {
+    const dir = backpackCatOf(t) === 'backpack_direct' ? 'Direct' : 'Reverse';
+    const trDisp = (t && t !== 'raw') ? t.toUpperCase() : 'STEALTH';
+    return { text: 'BP:' + trDisp + ipSfx, title: 'BackPack ' + dir + ' · ' + trDisp + ipSfx };
+  }
+  if (e === 'eztunnel') {
+    const dir = eztunnelCatOf(t) === 'eztunnel_direct' ? 'Direct' : 'Reverse';
+    const trDisp = (t && t !== 'raw') ? t.toUpperCase() : 'REALITY';
+    return { text: 'EZ:' + trDisp + ipSfx, title: 'EZTunnel ' + dir + ' · ' + trDisp + ipSfx };
   }
   const trDisp = (t && t !== 'raw') ? (t === 'websocket' ? 'WS' : t.toUpperCase()) : '';
   const txt = e.toUpperCase() + (trDisp && ['backhaul', 'wattun', 'gost'].includes(e) ? ':' + trDisp : '') + ipSfx;
@@ -2221,10 +2268,36 @@ function openTunnelModal(id = 0, mode = 'manual') {
   let ex = {};
   try { ex = tu && tu.extra_json ? JSON.parse(tu.extra_json) : {}; } catch (e) {}
   const [trCur, ipCur] = String(tu ? tu.transport : 'pulse-reality@v4').split('@');
-  const engines = ['mpulse_direct', 'mpulse_gaming', 'mpulse_rev', 'mpulse_mux', 'wattun', 'backhaul', 'paqet', 'rathole'];
+  const engGroups = [
+    { lbl: isFa() ? 'پالس (MPulse)' : 'MPulse', items: [
+      ['mpulse_direct', isFa() ? 'پالس مستقیم (MPulse Direct)' : 'MPulse Direct'],
+      ['mpulse_rev', isFa() ? 'پالس ریورس (MPulse Reverse)' : 'MPulse Reverse'],
+    ]},
+    { lbl: isFa() ? 'بک‌پک (BackPack)' : 'BackPack', items: [
+      ['backpack_direct', isFa() ? 'بک‌پک مستقیم (BackPack Direct)' : 'BackPack Direct'],
+      ['backpack_rev', isFa() ? 'بک‌پک ریورس (BackPack Reverse)' : 'BackPack Reverse'],
+    ]},
+    { lbl: isFa() ? 'ای‌زی‌تانل (EZTunnel)' : 'EZTunnel', items: [
+      ['eztunnel_direct', isFa() ? 'ای‌زی‌تانل مستقیم (EZTunnel Direct)' : 'EZTunnel Direct'],
+      ['eztunnel_rev', isFa() ? 'ای‌زی‌تانل ریورس (EZTunnel Reverse)' : 'EZTunnel Reverse'],
+    ]},
+    { lbl: isFa() ? 'وات‌تانل (WatTunnel)' : 'WatTunnel', items: [
+      ['wattun_direct', isFa() ? 'وات‌تانل مستقیم (WatTunnel Direct)' : 'WatTunnel Direct'],
+      ['wattun_rev', isFa() ? 'وات‌تانل ریورس (WatTunnel Reverse)' : 'WatTunnel Reverse'],
+    ]},
+    { lbl: isFa() ? 'سایر موتورها (ریورس / مستقیم)' : 'Other Engines', items: [
+      ['backhaul', isFa() ? 'بک‌هال ریورس (Backhaul Reverse)' : 'Backhaul Reverse'],
+      ['rathole', isFa() ? 'رت‌هول ریورس (Rathole Reverse)' : 'Rathole Reverse'],
+      ['paqet', isFa() ? 'پاکت مستقیم (Paqet Direct)' : 'Paqet Direct'],
+    ]},
+  ];
+  const curUiEng = tu ? uiEngineCatOf(tu.engine, trCur, ex) : 'mpulse_rev';
   if (tu && tu.engine) {
     const legEng = tu.engine === 'ip6gre' ? 'gre' : tu.engine;
-    if (legEng !== 'mpulse' && !engines.includes(legEng)) engines.push(legEng);
+    const allKnown = engGroups.flatMap(g => g.items.map(it => it[0]));
+    if (!allKnown.includes(curUiEng) && !allKnown.includes(legEng)) {
+      engGroups[engGroups.length - 1].items.push([legEng, legEng.toUpperCase()]);
+    }
   }
   const irOpts = ir.map(s => `<option value="${s.id}" ${tu && +tu.iran_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Iran node</option>';
   const frOpts = fr.map(s => `<option value="${s.id}" ${tu && +tu.foreign_server_id === +s.id ? 'selected' : ''}>${ccFlag(s.country_code)} ${esc(s.name)} (${esc(s.host)})</option>`).join('') || '<option value="0">No Foreign node</option>';
@@ -2277,15 +2350,7 @@ function openTunnelModal(id = 0, mode = 'manual') {
       <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
         <div class="tx-field"><label>Engine</label>
           <select id="tm-eng" class="tx-sel" onchange="syncTunnelModalTr()">
-            ${engines.map(e => {
-              const curMpCat = (tu && tu.engine === 'mpulse') ? mpulseCatOf(trCur, ex) : '';
-              const isCur = tu ? (tu.engine === e || (e === 'gre' && tu.engine === 'ip6gre') || (tu.engine === 'mpulse' && curMpCat === e)) : (e === 'mpulse_rev');
-              const lbl = isFa()
-                ? ({ mpulse_direct: 'پالس مستقیم (MPulse Direct)', mpulse_gaming: 'پالس گیمینگ (MPulse Gaming)', mpulse_rev: 'پالس ریورس (MPulse Reverse)', mpulse_mux: 'پالس ماکس (MPulse MUX)', wattun: 'WatTunnel' }[e] || e.toUpperCase())
-                : ({ mpulse_direct: 'MPulse Direct', mpulse_gaming: 'MPulse Gaming', mpulse_rev: 'MPulse Reverse', mpulse_mux: 'MPulse MUX', wattun: 'WatTunnel' }[e] || e.toUpperCase());
-              const sep = e === 'mpulse_mux' ? '<option disabled data-sep="1">──────────</option>' : '';
-              return `<option value="${e}" ${isCur ? 'selected' : ''}>${lbl}</option>${sep}`;
-            }).join('')}
+            ${engGroups.map(g => `<optgroup label="${esc(g.lbl)}">${g.items.map(([v, l]) => `<option value="${v}" ${curUiEng === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>`).join('')}
           </select>
         </div>
         <div class="tx-field"><label>Transport</label><select id="tm-tr" class="tx-sel" data-cur="${esc(trCur || 'pulse-reality')}"></select></div>
@@ -2348,11 +2413,14 @@ function syncTunnelModalTr() {
   if (!sel) return;
   const cur = sel.getAttribute('data-cur') || sel.value || '';
   const optsMap = {
-    mpulse_direct: ['pulse-ipip', 'pulse-l3', 'pulse-mtls', 'pulse-mesh', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp'],
-    mpulse_gaming: ['hybrid', 'udp-game', 'udpsmux', 'udp', 'pulse-udp'],
-    mpulse_rev: ['pulse-reality', 'pulse-xhttps', 'pulse-tls', 'pulse-kcp', 'pulse-xhttp', 'tcp-direct', 'pulse-splice'],
-    mpulse_mux: ['pulse-realitymux', 'pulse-xhttpsmux', 'pulse-tlsmux', 'udpmux', 'pulse-kcpmux', 'pulse-xhttpmux', 'tcp-mux', 'tls-mux'],
-    wattun: ['tls', 'tcp', 'wss', 'h2', 'grpc', 'tls-rev', 'tcp-rev', 'wss-rev', 'udp-hop', 'udp', 'udp-dns', 'ws', 'icmp', 'tls+udp', 'tcp+udp'],
+    mpulse_direct: ['pulse-ipip', 'pulse-l3', 'pulse-mesh', 'pulse-mtls', 'pulse-reality-dir', 'pulse-realitymux-dir', 'pulse-xhttps-dir', 'pulse-xhttpsmux-dir', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-kcp-dir', 'pulse-kcpmux-dir', 'hybrid-dir', 'udpsmux-dir', 'udpmux-dir', 'pulse-dns', 'pulse-icmp'],
+    mpulse_rev: ['pulse-reality', 'pulse-realitymux', 'pulse-xhttps', 'pulse-xhttpsmux', 'pulse-tls', 'pulse-tlsmux', 'pulse-grpc-rev', 'pulse-ws-rev', 'pulse-stealth-rev', 'pulse-xhttp', 'pulse-xhttpmux', 'pulse-kcp', 'pulse-kcpmux', 'hybrid', 'udpsmux', 'udpmux', 'udp-game', 'pulse-udp', 'udp', 'tcp-direct', 'tcp-mux', 'tls-mux', 'pulse-splice', 'pulse-dns-rev', 'pulse-icmp-rev'],
+    backpack_direct: ['l3-pck', 'l3-sni', 'awg', 'l3-gre', 'kernel-fou-gre', 'kernel-gue-ipip', 'kernel-xgre', 'kernel-ipip', 'l3-xdi'],
+    backpack_rev: ['stealth', 'tcpmux-stealth+', 'tcpmux-scrap', 'tcpmux-chameleon', 'tcpmux-tide', 'tcpmux-ledger', 'tcpmux-sudoku', 'tcpmux-stripe', 'pck', 'kcp', 'wssmux', 'wss', 'tcpmux', 'tcp', 'wsmux', 'ws', 'quic', 'udp', 'xdi'],
+    eztunnel_direct: ['reality-dir', 'xhttps-dir', 'grpc-dir', 'http2-dir', 'wssmux-dir', 'wss-dir', 'https-dir', 'tcpmux-dir', 'tcp-dir', 'tcp-plain-dir', 'parallax-dir', 'parallax-pkt-dir', 'fec-udp-dir', 'srtp-dir', 'dtls-dir', 'kcp-dir', 'raw-tls', 'fec-raw', 'fec-raw-gaming', 'icmp', 'raw-tun', 'ws-dir', 'xhttp-dir'],
+    eztunnel_rev: ['reality', 'xhttps', 'grpc', 'http2', 'wssmux', 'wss', 'https', 'tcpmux', 'tcp', 'tcp-plain', 'parallax', 'parallax-pkt', 'game', 'fec-udp', 'srtp', 'dtls', 'kcp', 'wsmux', 'ws', 'xhttp', 'http'],
+    wattun_direct: ['tls', 'tcp', 'wss', 'h2', 'grpc', 'udp-hop', 'udp', 'udp-dns', 'ws', 'icmp', 'tls+udp', 'tcp+udp'],
+    wattun_rev: ['tls-rev', 'tcp-rev', 'wss-rev', 'h2-rev', 'grpc-rev', 'ws-rev', 'udp-rev'],
     backhaul: ['tcp', 'tcpmux', 'ws', 'wsmux', 'wss', 'wssmux', 'udp'],
     paqet: ['kcp'],
     rathole: ['noise', 'tcp', 'tls', 'udp', 'websocket', 'wss'],
@@ -2364,14 +2432,16 @@ function syncTunnelModalTr() {
   const arr = [...(optsMap[eng] || ['tcp'])];
   const isEdit = parseInt($('tm-id')?.value || '0', 10) > 0;
   if (isEdit && cur && !arr.includes(cur)) arr.unshift(cur);
-  const defTr = { mpulse_direct: 'pulse-l3', mpulse_gaming: 'hybrid', mpulse_rev: 'pulse-reality', mpulse_mux: 'pulse-realitymux', wattun: 'tcp', backhaul: 'tcpmux', rathole: 'tcp', paqet: 'kcp' }[eng] || arr[0];
+  const defTr = {
+    mpulse_direct: 'pulse-l3', mpulse_rev: 'pulse-reality',
+    backpack_direct: 'l3-pck', backpack_rev: 'stealth',
+    eztunnel_direct: 'reality-dir', eztunnel_rev: 'reality',
+    wattun_direct: 'tls', wattun_rev: 'tls-rev',
+    backhaul: 'tcpmux', rathole: 'tcp', paqet: 'kcp'
+  }[eng] || arr[0];
   const pick = arr.includes(cur) ? cur : defTr;
   sel.innerHTML = arr.map(tr => `<option value="${tr}" ${tr === pick ? 'selected' : ''}>${tr}</option>`).join('');
   sel.removeAttribute('data-cur');
-  if ($('tm-preset')) {
-    if (eng === 'mpulse_gaming') $('tm-preset').value = 'gaming';
-    else if (eng.startsWith('mpulse_') && $('tm-preset').value === 'gaming' && !isEdit) $('tm-preset').value = 'balanced';
-  }
 }
 
 async function pickFreeControlPort() {
@@ -2446,8 +2516,8 @@ async function submitTunnelModal(id, mode) {
   if (btn) btn.disabled = true;
   try {
     const _rawEngVal = $('tm-eng').value;
-    const engVal = (_rawEngVal === 'mpulse_direct' || _rawEngVal === 'mpulse_gaming' || _rawEngVal === 'mpulse_rev' || _rawEngVal === 'mpulse_mux') ? 'mpulse' : _rawEngVal;
-    const _presetVal = _rawEngVal === 'mpulse_gaming' ? 'gaming' : (($('tm-preset').value === 'gaming' && _rawEngVal.startsWith('mpulse_')) ? 'balanced' : $('tm-preset').value);
+    const engVal = canonicalEngineOf(_rawEngVal);
+    const _presetVal = $('tm-preset').value;
     const payload = {
       name: $('tm-name').value.trim(),
       engine: engVal,
@@ -2856,9 +2926,7 @@ async function refreshBenchmarkLab(loadHistory = true) {
 let _txProtoTestRunId = 0;
 async function testProtocolInModal(id) {
   const rawEng = $('tm-eng')?.value || 'backhaul';
-  const eng = (rawEng === 'mpulse_direct' || rawEng === 'mpulse_gaming' || rawEng === 'mpulse_rev' || rawEng === 'mpulse_mux')
-    ? 'mpulse'
-    : (rawEng === 'backhaul_mux' ? 'backhaul' : rawEng);
+  const eng = canonicalEngineOf(rawEng);
   const tr = $('tm-tr')?.value || (eng === 'mpulse' ? 'pulse-reality' : 'tcp');
   const ipm = $('tm-ipm')?.value || 'v4';
   const irId = parseInt($('tm-ir')?.value || '0', 10);
