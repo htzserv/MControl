@@ -13834,12 +13834,23 @@ body.light-mode .te-trow.st-err { color: #dc2626; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 5px 10px;
   padding: 9px 12px;
   border-radius: 10px;
   background: var(--row);
   border: 1.2px solid var(--border);
   font-size: .78rem;
+}
+.mc-rb-row > label {
+  flex: 1 1 190px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.mc-rb-row > span {
+  max-width: 100%;
+  word-break: break-word;
+  text-align: end;
 }
 .mc-rb-row.is-run { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--row)); }
 .mc-rb-row.is-ok { border-color: rgba(16,185,129,.5); }
@@ -35583,15 +35594,18 @@ function refreshAdvUIModeLabels() {
   if ($('adv-um-b3')) $('adv-um-b3').textContent = fa ? 'تست (رابط جدید)' : 'Test (New UI)';
 }
 
-function mcWriteUIModeCookie(m) {
-  try { document.cookie = 'mc_ui_mode=' + encodeURIComponent(m) + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) {}
+function mcWriteUIModeCookie(m, explicit) {
+  try {
+    document.cookie = 'mc_ui_mode=' + encodeURIComponent(m) + '; path=/; max-age=31536000; SameSite=Lax';
+    if (explicit) document.cookie = 'mc_ui_explicit=1; path=/; max-age=31536000; SameSite=Lax';
+  } catch (e) {}
 }
 
 async function setPanelUIMode(mode) {
   if (mode === 'advanced_v2' || mode === 'advanced_2') mode = 'advanced';
   if (mode !== 'test' && (!window.MC_WEBAPP_ENABLED || (mode !== 'simple' && mode !== 'advanced'))) mode = 'advanced';
   ls.set('mc_ui_mode', mode);
-  mcWriteUIModeCookie(mode);
+  mcWriteUIModeCookie(mode, true);
   if (token) {
     try { await api('api/ui/mode', 'POST', { mode }); } catch (e) {}
   }
@@ -35609,7 +35623,7 @@ async function boot() {
   if (_uModeParam === 'simple' || _uModeParam === 'test' || _uModeParam === 'advanced' || _uModeParam === 'advanced_2' || _uModeParam === 'advanced_v2') {
     const _normM = (_uModeParam === 'test') ? 'test' : ((window.MC_WEBAPP_ENABLED && _uModeParam === 'simple') ? 'simple' : 'advanced');
     ls.set('mc_ui_mode', _normM);
-    mcWriteUIModeCookie(_normM);
+    mcWriteUIModeCookie(_normM, true);
     if (token) api('api/ui/mode', 'POST', { mode: _normM }).catch(() => {});
     if (_normM === 'simple' || _normM === 'test') {
       window.location.replace('./');
@@ -35624,14 +35638,12 @@ async function boot() {
       const _stChk = await api('api/setup/status').catch(() => null);
       if (_stChk && _stChk.ok && _stChk.setup_done) {
         sessionStorage.setItem('mc_ui_boot_sync', '1');
-        mcWriteUIModeCookie(_normSaved);
+        mcWriteUIModeCookie(_normSaved, true);
         window.location.replace('./');
         return;
       }
     }
     sessionStorage.removeItem('mc_ui_boot_sync');
-    ls.set('mc_ui_mode', 'advanced');
-    mcWriteUIModeCookie('advanced');
   }
   $('http-warn').style.display = location.protocol === 'http:' ? 'block' : 'none';
   const st = await api('api/setup/status');
@@ -54309,7 +54321,7 @@ async function runSeqRebuildMain() {
 
 
 <!-- v1.0.9.5 BULK CLEAN RESET ALL SERVERS MODAL -->
-<div class="modal-bg" id="srv-clean-reset-modal" style="z-index:1168;">
+<div class="modal-bg" id="srv-clean-reset-modal" style="z-index:2600;">
   <div class="card modal-box" style="max-width:640px;">
     <div class="toolbar" style="margin-bottom:10px;">
       <h3 style="color:var(--accent); margin:0;" id="scr-m-title"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg></span> Clean Reset All Servers</h3>

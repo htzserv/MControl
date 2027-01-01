@@ -1122,11 +1122,55 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
 
 /* Sub-view Header Banner */
 .wa-sub-hdr {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px;
   padding: 10px 13px; border-radius: var(--r-md); margin-bottom: 12px;
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 13%, var(--surface)), var(--surface));
   border: 1px solid var(--border-hi);
 }
+.wa-sub-hdr > strong { font-size: .9rem; min-width: 0; }
+.wa-sub-hdr > .wa-row { gap: 5px; flex-wrap: wrap; }
+
+/* Collapsible Domain / Zone Category Cards */
+.wa-dom-grp {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-md); margin-bottom: 9px; overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.wa-dom-grp.is-open { border-color: var(--border-hi); }
+.wa-dom-grp-hdr {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 12px; cursor: pointer; user-select: none;
+  background: color-mix(in srgb, var(--surface2) 55%, var(--surface));
+}
+.wa-dom-grp-hdr:active { background: var(--surface2); }
+.wa-dom-grp-l { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+.wa-dom-grp-name {
+  font-weight: 800; font-size: .83rem; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; text-align: start;
+}
+.wa-dom-grp-r { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.wa-dom-chev { display: inline-flex; color: var(--muted); transition: transform .18s ease; }
+.wa-dom-grp.is-open .wa-dom-chev { transform: rotate(180deg); color: var(--accent); }
+.wa-dom-grp-body { display: none; border-top: 1px solid var(--border); padding: 6px 10px; }
+.wa-dom-grp.is-open .wa-dom-grp-body { display: block; }
+.wa-dom-rec {
+  padding: 8px 2px; border-bottom: 1px solid var(--border);
+}
+.wa-dom-rec:last-child { border-bottom: none; }
+.wa-dom-prov {
+  font-size: .6rem; font-weight: 900; padding: 1.5px 5.5px; border-radius: 6px;
+  letter-spacing: .04em; flex-shrink: 0;
+}
+.wa-dom-prov.cf { color: #f59e0b; background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.35); }
+.wa-dom-prov.arvan { color: #22d3ee; background: rgba(34,211,238,.14); border: 1px solid rgba(34,211,238,.35); }
+.wa-srv-eng-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 9px; padding: 0;
+  border: 1px solid color-mix(in srgb, var(--green) 38%, var(--border));
+  background: color-mix(in srgb, var(--green) 11%, var(--surface2));
+  color: var(--green); cursor: pointer; flex-shrink: 0;
+}
+.wa-srv-eng-btn:active { transform: scale(.93); }
 .wa-check-row {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 10px 12px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--border);
@@ -2217,9 +2261,11 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <div class="wa-sec-title" data-i="t_servers">سرورها</div>
         <div class="wa-row" style="gap:5px; flex-wrap:wrap; position:relative;">
           <button type="button" class="wa-btn sm" onclick="waProbeAllServers()"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span><span data-i="btn_probe">بررسی همه</span></button>
+          <button type="button" class="wa-btn sm ok" id="wa-btn-inst-all-top" onclick="waInstallEnginesAllServers()" title="Install / Update Engines"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span><span data-i="btn_inst_engs">نصب موتورها</span></button>
           <button type="button" class="wa-btn pri sm" onclick="waOpenServerModal()">+ <span data-i="add_srv">افزودن سرور</span></button>
           <button type="button" class="wa-btn sm" id="wa-srv-more-btn" aria-label="More" onclick="event.stopPropagation(); $('wa-srv-more-pop').classList.toggle('hidden')" style="padding:5px 8px;"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></span></button>
-          <div id="wa-srv-more-pop" class="hidden" style="position:absolute; top:100%; inset-inline-end:0; margin-top:6px; z-index:40; min-width:225px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:6px; box-shadow:0 12px 32px rgba(0,0,0,.35);">
+          <div id="wa-srv-more-pop" class="hidden" style="position:absolute; top:100%; inset-inline-end:0; margin-top:6px; z-index:40; min-width:230px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:6px; box-shadow:0 12px 32px rgba(0,0,0,.35); display:flex; flex-direction:column; gap:5px;">
+            <button type="button" class="wa-btn ok sm" style="width:100%; justify-content:flex-start;" onclick="$('wa-srv-more-pop').classList.add('hidden'); waInstallEnginesAllServers()"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg></span><span>نصب / آپدیت موتورهای همه سرورها</span></button>
             <button type="button" class="wa-btn warn sm" id="wa-btn-clean-all" style="width:100%; justify-content:flex-start;" onclick="$('wa-srv-more-pop').classList.add('hidden'); waCleanInstallAllServers()"><span class="wa-vi" aria-hidden="true" style="width:13px;height:13px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span><span data-i="btn_clean_reset_all">نصب همه و ریست به بیسیک</span></button>
           </div>
         </div>
@@ -2605,7 +2651,20 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <button type="button" class="wa-btn pri sm" onclick="waSaveDnsCfg()" data-i="btn_save">ذخیره</button>
       </div>
       <div id="dom-summary" class="wa-card" style="font-size:.8rem; color:var(--muted);">...</div>
-      <div class="wa-card">
+      <div class="wa-chips" id="dom-prov-chips" style="margin-bottom:8px;"></div>
+      <div class="wa-row" style="gap:6px; margin-bottom:8px; flex-wrap:nowrap;">
+        <input id="dom-search" class="wa-inp" style="flex:1; min-width:0;" placeholder="جستجوی دامنه، ساب‌دامین، IP..." oninput="waRenderDomains()">
+        <select id="dom-type-filter" class="wa-sel" style="width:auto; min-width:74px; padding:8px 8px; font-size:.76rem;" onchange="waRenderDomains()">
+          <option value="">All</option>
+          <option value="A">A</option>
+          <option value="AAAA">AAAA</option>
+          <option value="CNAME">CNAME</option>
+          <option value="TXT">TXT</option>
+        </select>
+        <button type="button" class="wa-btn sm" id="dom-exp-all-btn" onclick="waToggleAllDomGroups()" title="Expand / Collapse All" style="flex-shrink:0; padding:8px 9px;">⊞</button>
+      </div>
+      <div id="dom-list"></div>
+      <div class="wa-card" style="margin-top:12px;">
         <div class="wa-between" style="margin-bottom:8px;">
           <strong class="wa-row" style="gap:6px; font-size:.84rem;"><span class="wa-vi" aria-hidden="true" style="width:15px;height:15px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><span data-i="ssl_title">صدور گواهی SSL (Let's Encrypt)</span></strong>
           <a id="wcert-dl" class="wa-btn sm ok hidden" href="#" target="_blank" data-i="btn_dl_zip">⬇ دانلود ZIP</a>
@@ -2625,7 +2684,6 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           <span class="mono" style="font-size:.72rem; color:var(--muted);" id="wcert-st"></span>
         </div>
       </div>
-      <div id="dom-list"></div>
     </section>
 
     <!-- ─── DRAWER MODULE: DATACENTERS (CLOUD API) ─── -->
@@ -4266,7 +4324,7 @@ const I18N = {
     btn_save_name: 'ذخیره نام', btn_upd_pass: 'بروزرسانی رمز', btn_ref_cache: 'بروزرسانی کش',
     btn_save_srv: 'ذخیره سرور', btn_deploy_tun: 'ساخت و اجرا', btn_save_mon: 'ذخیره مانیتور',
     f_all: 'همه', f_iran: 'ایران', f_for: 'خارج',
-    btn_clean_reset_all: 'نصب همه و ریست به بیسیک', btn_pause: 'توقف موقت', btn_cancel: 'لغو',
+    btn_inst_engs: 'نصب موتورها', btn_clean_reset_all: 'نصب همه و ریست به بیسیک', btn_pause: 'توقف موقت', btn_cancel: 'لغو',
     opt_fast3: '3 (سریع)', opt_rec5: '5 (پیشنهادی)', opt_full8: '8 (کامل)',
     smt_auto_all: 'خودکار (همه موتورها)', smt_manual_pick: 'انتخاب دستی',
     bp_rec: 'پیشنهادی', bp_rev: 'فقط ریورس', bp_dpi: 'ضد-DPI',
@@ -4370,7 +4428,7 @@ const I18N = {
     btn_save_name: 'Save Name', btn_upd_pass: 'Update Password', btn_ref_cache: 'Refresh Cache',
     btn_save_srv: 'Save Server', btn_deploy_tun: 'Deploy Tunnel', btn_save_mon: 'Save Monitor',
     f_all: 'All', f_iran: 'Iran', f_for: 'Foreign',
-    btn_clean_reset_all: 'Clean Install & Reset (Basic)', btn_pause: 'Pause', btn_cancel: 'Cancel',
+    btn_inst_engs: 'Install Engines', btn_clean_reset_all: 'Clean Install & Reset (Basic)', btn_pause: 'Pause', btn_cancel: 'Cancel',
     opt_fast3: '3 (Fast)', opt_rec5: '5 (Recommended)', opt_full8: '8 (Full)',
     smt_auto_all: 'Auto (All Engines)', smt_manual_pick: 'Manual Pick',
     bp_rec: 'Recommended', bp_rev: 'Reverse Only', bp_dpi: 'Anti-DPI',
@@ -4932,6 +4990,7 @@ async function waSwitchUIMode(mode) {
   const m = (mode === 'test') ? 'test' : 'advanced';
   ls.set('mc_ui_mode', m);
   document.cookie = 'mc_ui_mode=' + m + '; path=/; max-age=31536000; SameSite=Lax';
+  document.cookie = 'mc_ui_explicit=1; path=/; max-age=31536000; SameSite=Lax';
   if (token) { try { await api('api/ui/mode', 'POST', { mode: m }); } catch (e) {} }
   window.location.replace(WA_API_BASE + '?mode=' + m);
 }
@@ -5472,6 +5531,7 @@ function waRenderServers() {
           </div>
         </div>
         <div class="wa-srv-right">
+          <button type="button" class="wa-srv-eng-btn" onclick="event.stopPropagation(); waOpenSrvSetupModal(${s.id})" title="${lang === 'fa' ? 'نصب و مدیریت موتورها' : 'Install / Manage Engines'}">${waIco('pkg',14)}</button>
           <span class="wa-pill ${on ? 'ok' : 'bad'} mono" style="padding:2px 7px; font-size:.67rem;">${on ? esc(s.ping_ms || 'OK') : (lang === 'fa' ? 'خاموش' : 'OFF')}</span>
           <span class="wa-srv-chev">${waIco('chevDown',14)}</span>
         </div>
@@ -5495,8 +5555,9 @@ function waRenderServers() {
         <div class="wa-row" style="gap:5px; flex-wrap:wrap;">
           <button type="button" class="wa-btn sm" style="flex:1 1 auto; border-color:rgba(53,208,127,.4); color:#35d07f;" onclick="waOpenTermius('terminal', {kind:'server',server_id:${s.id}})">&gt;_ ${lang === 'fa' ? 'ترمینال' : 'Term'}</button>
           <button type="button" class="wa-btn sm" style="flex:1 1 auto; border-color:rgba(56,189,248,.4); color:#38bdf8;" onclick="waOpenTermius('sftp', {kind:'server',server_id:${s.id}})">${waIco('folder',13)} SFTP</button>
-          <button type="button" class="wa-btn sm ok" style="flex:1 1 auto;" onclick="waOpenSrvSetupModal(${s.id})">${waIco('pkg',13)} ${lang === 'fa' ? 'موتورها' : 'Setup'}</button>
+          <button type="button" class="wa-btn sm ok" style="flex:1 1 auto;" onclick="waOpenSrvSetupModal(${s.id})">${waIco('pkg',13)} ${lang === 'fa' ? 'نصب موتورها' : 'Engines'}</button>
           <button type="button" class="wa-btn sm" style="flex:1 1 auto;" onclick="waProbeServer(${s.id})">${waIco('refresh',13)} ${lblProbe}</button>
+          <button type="button" class="wa-btn sm bad" style="flex:1 1 auto;" data-sname="${esc(s.name)}" onclick="waCleanServerTunnels(${s.id}, this.dataset.sname)">${waIco('x',12)} ${lang === 'fa' ? 'پاکسازی تانل‌ها' : 'Clean Tunnels'}</button>
           <button type="button" class="wa-btn sm warn" style="flex:1 1 auto;" data-sname="${esc(s.name)}" onclick="waServerReboot(${s.id}, this.dataset.sname)">${waIco('power',13)} ${lang === 'fa' ? 'ریستارت' : 'Reboot'}</button>
           <button type="button" class="wa-btn sm pri" style="flex:1 1 auto;" onclick="waOpenServerModal(${s.id})">${waIco('edit',13)} ${lang === 'fa' ? 'ویرایش' : 'Edit'}</button>
           <button type="button" class="wa-btn sm bad" style="padding:5px 8px;" data-sname="${esc(s.name)}" onclick="waDeleteServer(${s.id}, this.dataset.sname)" title="${lang === 'fa' ? 'حذف' : 'Delete'}">${waIco('x',13)}</button>
@@ -5505,6 +5566,16 @@ function waRenderServers() {
     </div>`;
   }).join('');
   box.innerHTML = `<div class="wa-srv-list">${rowsHtml}</div>`;
+}
+async function waCleanServerTunnels(id, name) {
+  const q = lang === 'fa'
+    ? `تمامی اینترفیس‌ها و رول‌های تانل روی سرور «${name}» پاکسازی شوند؟ (تنظیمات سیستم دست‌نخورده می‌ماند)`
+    : `Clean all tunnel interfaces & rules on "${name}"? (System settings stay untouched)`;
+  if (!(await waConfirm(q, { title: lang === 'fa' ? 'پاکسازی اینترفیس‌های تانل' : 'Clean Tunnel Interfaces' }))) return;
+  toast(lang === 'fa' ? 'در حال پاکسازی اینترفیس‌های تانل...' : 'Cleaning tunnel interfaces...');
+  const r = await api('api/servers/' + id + '/tweak', 'POST', { action: 'clean_tunnels' }, 30000);
+  if (r && r.ok) toast(lang === 'fa' ? 'اینترفیس‌های تانل پاکسازی شدند' : 'Tunnel interfaces cleaned');
+  else toast((r && r.error) || (lang === 'fa' ? 'خطا در پاکسازی' : 'Clean failed'), true);
 }
 async function waServerReboot(id, name) {
   if (!(await waConfirm(lang === 'fa' ? `سرور «${name}» همین الان ریستارت (ریبوت) شود؟` : `Reboot server "${name}" now?`, { title: lang === 'fa' ? 'ریستارت سرور' : 'Reboot Server' }))) return;
@@ -5558,15 +5629,20 @@ async function waScanSrvSetup() {
     { key: 'rathole', apiKey: 'rathole', lbl: 'Rathole', rem: true },
     { key: 'paqet', apiKey: 'paqet', lbl: 'Paqet', rem: true },
     { key: 'xray', apiKey: 'xray', lbl: 'Xray Core', rem: true },
+    { key: 'curl', apiKey: 'curl', lbl: 'curl', rem: false },
+    { key: 'unzip', apiKey: 'unzip', lbl: 'unzip', rem: false },
+    { key: 'jq', apiKey: 'jq', lbl: 'jq', rem: false },
     { key: 'iperf3', apiKey: 'iperf3', lbl: 'iperf3', rem: false },
-    { key: 'apt', apiKey: 'apt', lbl: 'System Prereqs', rem: false }
+    { key: 'speedtest', apiKey: 'speedtest', lbl: 'Speedtest', rem: false },
+    { key: 'apt', apiKey: 'apt', lbl: 'System APT / Prereqs', rem: false }
   ];
-  const normV = v => String(v || '').trim().replace(/^v/i, '').toLowerCase();
+  const normV = v => String(v || '').trim().replace(/^v/i, '').split('+')[0].trim().toLowerCase();
   box.innerHTML = specs.map(sp => {
     const ok = !!st[sp.key];
     const ver = sv[sp.key] || '';
     const lat = _mssLatestVer[sp.key] || '';
-    const isOutdated = ok && lat && ver && normV(ver) !== normV(lat) && !normV(ver).startsWith(normV(lat));
+    const isStaticPq = sp.key === 'paqet' && /\(static\)/i.test(ver);
+    const isOutdated = ok && sp.rem && !isStaticPq && lat && ver && normV(ver) !== normV(lat);
     const badgeCls = !ok ? '' : (isOutdated ? 'warn' : 'ok');
     return `<div class="wa-between" style="padding:7px 0; border-bottom:1px solid var(--border); gap:6px;">
       <div class="wa-row" style="gap:5px; min-width:0; flex-wrap:wrap;">
@@ -5585,12 +5661,14 @@ async function waScanSrvSetup() {
 async function waSrvSetupOne(srvId, engKey, btnEl) {
   const src = ($('mss-src') && $('mss-src').value) || 'auto';
   if (btnEl) btnEl.disabled = true;
-  toast((lang === 'fa' ? 'در حال نصب ' : 'Installing ') + engKey + '...');
+  if ($('mss-live')) $('mss-live').classList.remove('hidden');
+  if ($('mss-live-msg')) $('mss-live-msg').textContent = (lang === 'fa' ? 'در حال نصب ' : 'Installing ') + engKey + '...';
+  if ($('mss-live-pct')) $('mss-live-pct').textContent = '10%';
+  if ($('mss-live-bar')) $('mss-live-bar').style.width = '10%';
   try {
-    const r = await api(`api/servers/${srvId}/setup/run`, 'POST', { action: 'engine', engine: engKey, source: src }, 95000);
+    const r = await api(`api/servers/${srvId}/setup/live`, 'POST', { action: 'engine', engine: engKey, source: src }, 30000);
     if (r && r.ok) {
-      toast(engKey + (lang === 'fa' ? ' با موفقیت نصب/آپدیت شد' : ' installed'));
-      waScanSrvSetup();
+      waPollSrvSetupLive(srvId, false);
     } else {
       toast((r && r.error) || 'Install failed', true);
     }
@@ -5762,6 +5840,65 @@ async function waCancelFleetClean() {
   _waFleetPaused = false;
   await Promise.all(Array.from(_waFleetActiveSids).map(sid => api(`api/servers/${sid}/setup/live/control`, 'POST', { action: 'cancel' }, 15000).catch(() => null)));
   if ($('wa-fleet-msg')) $('wa-fleet-msg').textContent = lang === 'fa' ? 'توسط کاربر لغو شد' : 'Canceled by user';
+}
+async function waInstallEnginesAllServers() {
+  if (_waFleetRunning) return;
+  const list = (SERVERS || []).slice().sort((a, b) =>
+    String((a && a.name) || '').localeCompare(String((b && b.name) || ''), undefined, { numeric: true, sensitivity: 'base' })
+  );
+  if (!list.length) { toast(lang === 'fa' ? 'سروری ثبت نشده است' : 'No servers found', true); return; }
+  const q = lang === 'fa'
+    ? `موتورها و پیش‌نیازها روی همه ${list.length} سرور (۳ تا ۳ تا، بدون ریست تنظیمات) نصب/آپدیت شوند؟`
+    : `Install / update engines & prerequisites on all ${list.length} servers (3 at a time, without resetting settings)?`;
+  if (!(await waConfirm(q, { title: lang === 'fa' ? 'نصب موتورهای همه سرورها' : 'Install Engines on All Servers' }))) return;
+  _waFleetRunning = true; _waFleetStop = false; _waFleetPaused = false; _waFleetActiveSids.clear();
+  const box = $('wa-fleet-box');
+  if (box) box.classList.remove('hidden', 'is-ok', 'is-err');
+  if ($('wa-btn-inst-all-top')) $('wa-btn-inst-all-top').disabled = true;
+  if ($('wa-fleet-pause')) $('wa-fleet-pause').textContent = lang === 'fa' ? 'توقف موقت' : 'Pause';
+  let okCnt = 0, failCnt = 0, doneCnt = 0;
+  for (let bi = 0; bi < list.length; bi += 3) {
+    while (_waFleetPaused && !_waFleetStop) await new Promise(r => setTimeout(r, 400));
+    if (_waFleetStop) break;
+    const batch = list.slice(bi, bi + 3);
+    const bNames = batch.map(s => s.name).join(' · ');
+    if ($('wa-fleet-msg')) $('wa-fleet-msg').textContent = (lang === 'fa' ? `نصب موتورها · دسته ${Math.floor(bi / 3) + 1}: ` : `Engines · Batch ${Math.floor(bi / 3) + 1}: `) + bNames;
+    await Promise.all(batch.map(async (s) => {
+      _waFleetActiveSids.add(+s.id);
+      let srvOk = false;
+      try {
+        const st0 = await api(`api/servers/${s.id}/setup/live`, 'POST', { action: 'bundle', source: 'auto' }, 30000).catch(() => null);
+        if (st0 && st0.ok) {
+          for (let p = 0; p < 300; p++) {
+            if (_waFleetStop) break;
+            await new Promise(r => setTimeout(r, 700));
+            const st = await api(`api/servers/${s.id}/setup/live`).catch(() => null);
+            if (!st || !st.ok || !st.job) continue;
+            const j = st.job;
+            if (j.done || !j.running || j.canceled) { srvOk = !!j.ok; break; }
+          }
+        }
+      } finally {
+        _waFleetActiveSids.delete(+s.id);
+        doneCnt++;
+        if (!_waFleetStop) { if (srvOk) okCnt++; else failCnt++; }
+        const curPct = Math.round((doneCnt / list.length) * 100);
+        if ($('wa-fleet-pct')) $('wa-fleet-pct').textContent = curPct + '%';
+        if ($('wa-fleet-bar')) $('wa-fleet-bar').style.width = curPct + '%';
+      }
+    }));
+  }
+  _waFleetActiveSids.clear(); _waFleetRunning = false;
+  if ($('wa-btn-inst-all-top')) $('wa-btn-inst-all-top').disabled = false;
+  if ($('wa-fleet-pct')) $('wa-fleet-pct').textContent = '100%';
+  if ($('wa-fleet-bar')) $('wa-fleet-bar').style.width = '100%';
+  if (box) box.classList.add(_waFleetStop || failCnt > 0 ? 'is-err' : 'is-ok');
+  const fin = _waFleetStop
+    ? (lang === 'fa' ? `لغو شد (${okCnt} سرور تکمیل شد)` : `Canceled (${okCnt} completed)`)
+    : (lang === 'fa' ? `پایان نصب موتورها: ${okCnt} موفق، ${failCnt} ناموفق` : `Engines Done: ${okCnt} OK, ${failCnt} failed`);
+  if ($('wa-fleet-msg')) $('wa-fleet-msg').textContent = fin;
+  toast(fin, _waFleetStop || failCnt > 0);
+  waLoadServers();
 }
 async function waCleanInstallAllServers() {
   if (_waFleetRunning) return;
@@ -6637,7 +6774,7 @@ function waMpCat(tr, ex) {
   const t = String(tr || '').split('@')[0].trim().toLowerCase();
   if (t.endsWith('-rev')) return 'mpulse_rev';
   if (t.endsWith('-dir') || t.endsWith('-direct')) return 'mpulse_direct';
-  if (['pulse-ipip', 'pulse-l3', 'pulse-mesh', 'pulse-mtls', 'pulse-grpc', 'pulse-ws', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'mxlan', 'mtls', 'mgrpc', 'mws', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
+  if (['pulse-ipip', 'pulse-l3', 'pulse-6to4', 'pulse-mesh', 'pulse-mtls', 'pulse-tcpmux', 'pulse-grpc', 'pulse-ws', 'pulse-wssmux', 'pulse-stealth', 'pulse-dns', 'pulse-icmp', 'mipip', 'mgre', 'm6to4', 'mxlan', 'mtls', 'mtcpmux', 'mgrpc', 'mws', 'mwssmux', 'mstealth', 'mdns', 'micmp'].includes(t)) return 'mpulse_direct';
   return 'mpulse_rev';
 }
 function waBpCat(tr) {
@@ -6682,9 +6819,11 @@ function waEngKey(eng, tr, ex) {
   return e || 'backhaul';
 }
 const WA_TUN_COLORS = {
-  'mpulse:pulse-l3': ['#38A3FF', '#0052CC'], 'mpulse:pulse-ipip': ['#60C5FF', '#003399'], 'mpulse:pulse-mtls': ['#2DD4BF', '#007A87'],
-  'mpulse:pulse-mesh': ['#7AA2F7', '#3B5998'], 'mpulse:pulse-grpc': ['#4CC9F0', '#1D4ED8'], 'mpulse:pulse-ws': ['#22D3EE', '#0284C7'],
-  'mpulse:pulse-stealth': ['#CBD5E1', '#1F2937'], 'mpulse:pulse-dns': ['#FBBF24', '#9A6700'], 'mpulse:pulse-icmp': ['#9CA3AF', '#4B5563'],
+  'mpulse:pulse-l3': ['#38A3FF', '#0052CC'], 'mpulse:pulse-6to4': ['#06B6D4', '#0E7490'], 'mpulse:pulse-ipip': ['#60C5FF', '#003399'], 'mpulse:pulse-mtls': ['#2DD4BF', '#007A87'],
+  'mpulse:pulse-mesh': ['#7AA2F7', '#3B5998'], 'mpulse:pulse-tcpmux': ['#22C55E', '#15803D'], 'mpulse:pulse-tcpmux-dir': ['#22C55E', '#15803D'],
+  'mpulse:pulse-grpc': ['#8B5CF6', '#6D28D9'], 'mpulse:pulse-grpc-dir': ['#8B5CF6', '#6D28D9'], 'mpulse:pulse-grpc-rev': ['#A78BFA', '#5B21B6'],
+  'mpulse:pulse-ws': ['#0EA5E9', '#0369A1'], 'mpulse:pulse-ws-dir': ['#0EA5E9', '#0369A1'], 'mpulse:pulse-ws-rev': ['#38BDF8', '#0284C7'],
+  'mpulse:pulse-stealth': ['#EC4899', '#BE185D'], 'mpulse:pulse-stealth-dir': ['#EC4899', '#BE185D'], 'mpulse:pulse-stealth-rev': ['#F472B6', '#9D174D'], 'mpulse:pulse-dns': ['#FBBF24', '#9A6700'], 'mpulse:pulse-icmp': ['#9CA3AF', '#4B5563'],
   'mpulse:pulse-realitymux': ['#FF4D6D', '#DC143C'], 'mpulse:pulse-tlsmux': ['#FF922B', '#D95B00'], 'mpulse:pulse-xhttpsmux': ['#FFD43B', '#B47B00'],
   'mpulse:udpmux': ['#E09F5A', '#7B3F00'], 'mpulse:pulse-kcpmux': ['#A78BFA', '#6D28D9'], 'mpulse:pulse-xhttpmux': ['#A3E635', '#5C7200'],
   'mpulse:tcp-mux': ['#E4E4E7', '#18181B'], 'mpulse:tls-mux': ['#94A3B8', '#475569'],
@@ -6718,17 +6857,26 @@ const WA_TUN_COLORS = {
 };
 function waEngShortLbl(eng, tr) {
   const e = String(eng || '').toLowerCase();
-  const t = String(tr || '').split('@')[0].trim().toLowerCase();
+  const rawT = String(tr || '').trim().toLowerCase();
+  const parts = rawT.split('@');
+  const t = parts[0].trim();
+  const ipm = (parts[1] || '').trim();
   if (e === 'mpulse') {
+    if (t === 'pulse-6to4' || (t === 'pulse-l3' && ipm === '6to4')) return 'M6TO4';
     const mpNames = {
       'pulse-ipip': 'MIPIP', 'pulse-l3': 'MGRE', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
-      'pulse-grpc': 'MGRPC', 'pulse-ws': 'MWS', 'pulse-stealth': 'MSTEALTH', 'pulse-dns': 'MDNS', 'pulse-icmp': 'MICMP',
-      'hybrid': 'MHYBRID', 'udp': 'MUDP', 'udpmux': 'MUDPMUX', 'udpsmux': 'MUDPSMUX',
-      'udp-game': 'MUDP-GAME', 'pulse-udp': 'MUDP-REV', 'tcp-direct': 'MTCP-DIR',
-      'pulse-reality': 'MREALITY', 'pulse-xhttps': 'MXHTTPS', 'pulse-xhttp': 'MXHTTP',
-      'pulse-tls': 'MTLS-REV', 'pulse-kcp': 'MKCP', 'pulse-splice': 'MSPLICE',
-      'pulse-realitymux': 'MREALITY-MUX', 'pulse-xhttpsmux': 'MXHTTPS-MUX', 'pulse-xhttpmux': 'MXHTTP-MUX',
-      'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'TLS-MUX'
+      'pulse-tcpmux': 'MTCPMUX', 'pulse-tcpmux-dir': 'MTCPMUX',
+      'pulse-ws': 'MWSSMUX', 'pulse-ws-dir': 'MWSSMUX', 'pulse-wssmux': 'MWSSMUX', 'pulse-wssmux-dir': 'MWSSMUX',
+      'pulse-grpc': 'MGRPCMUX', 'pulse-grpc-dir': 'MGRPCMUX',
+      'pulse-stealth': 'MSTEALTH', 'pulse-stealth-dir': 'MSTEALTH',
+      'pulse-grpc-rev': 'MGRPC REV', 'pulse-ws-rev': 'MWSS REV', 'pulse-stealth-rev': 'MSTEALTH REV',
+      'pulse-dns': 'MDNS', 'pulse-icmp': 'MICMP',
+      'hybrid': 'MHYBRID REV', 'udp': 'MUDP REV', 'udpmux': 'MUDPMUX REV', 'udpsmux': 'MUDPSMUX REV',
+      'udp-game': 'MUDP-GAME REV', 'pulse-udp': 'MUDP REV', 'tcp-direct': 'MTCP',
+      'pulse-reality': 'MREALITY REV', 'pulse-xhttps': 'MXHTTPS REV', 'pulse-xhttp': 'MXHTTP REV',
+      'pulse-tls': 'MTLS REV', 'pulse-kcp': 'MKCP REV', 'pulse-splice': 'MSPLICE REV',
+      'pulse-realitymux': 'MREALITY-MUX REV', 'pulse-xhttpsmux': 'MXHTTPS-MUX REV', 'pulse-xhttpmux': 'MXHTTP-MUX REV',
+      'pulse-tlsmux': 'MTLS-MUX REV', 'pulse-kcpmux': 'MKCP-MUX REV', 'tcp-mux': 'MTCP-MUX REV', 'tls-mux': 'MTLS-MUX REV'
     };
     return mpNames[t] || (t ? ('M' + t.replace(/^pulse-/, '').toUpperCase()) : 'MPULSE');
   }
@@ -6970,8 +7118,13 @@ function waOnTunEngChange() {
   const eng = $('mt-eng').value;
   const map = {
     mpulse_direct: [
-      ['pulse-l3', 'MGRE (Kernel GRE · IPsec)'],
-      ['pulse-mesh', 'MXLAN (Kernel VXLAN · IPsec)']
+      ['pulse-l3', 'MGRE (Kernel GRE · Pure L3)'],
+      ['pulse-6to4', 'M6TO4 (SIT IPv6-in-IPv4 + IP6GRE)'],
+      ['pulse-mesh', 'MXLAN (Kernel VXLAN · Pure L3)'],
+      ['pulse-tcpmux-dir', 'MTCPMUX (Encrypted TCP-MUX · BBR)'],
+      ['pulse-ws-dir', 'MWSSMUX (WebSocket TLS MUX · uTLS)'],
+      ['pulse-grpc-dir', 'MGRPCMUX (gRPC HTTP/2 MUX · uTLS)'],
+      ['pulse-stealth-dir', 'MSTEALTH (X25519 Stealth MUX)']
     ],
     mpulse_rev: [
       ['pulse-reality', 'MReality Reverse (TLS 1.3 Mimic · BBR)'],
@@ -8524,6 +8677,128 @@ let DOM_ZONES = [];
 let DOM_RECS = [];
 let _waDnsCfgCache = null;
 let _certPoll = null;
+let _waDomProvFilter = 'all';
+const _waDomOpenGrps = (() => {
+  try { return JSON.parse(localStorage.getItem('wa_dom_open_grps') || '{}') || {}; } catch (e) { return {}; }
+})();
+function _waSaveDomOpenGrps() {
+  try { localStorage.setItem('wa_dom_open_grps', JSON.stringify(_waDomOpenGrps)); } catch (e) {}
+}
+function waSetDomProvFilter(p) {
+  _waDomProvFilter = p || 'all';
+  waRenderDomains();
+}
+function waToggleDomGroup(zid) {
+  const k = String(zid);
+  const el = $('wa-dg-' + k);
+  const nextOpen = el ? !el.classList.contains('is-open') : !_waDomOpenGrps[k];
+  _waDomOpenGrps[k] = nextOpen;
+  _waSaveDomOpenGrps();
+  if (el) el.classList.toggle('is-open', nextOpen);
+}
+function waToggleAllDomGroups() {
+  const zones = DOM_ZONES || [];
+  if (!zones.length) return;
+  const anyOpen = zones.some(z => {
+    const el = $('wa-dg-' + String(z.id));
+    return el ? el.classList.contains('is-open') : !!_waDomOpenGrps[String(z.id)];
+  });
+  zones.forEach(z => { _waDomOpenGrps[String(z.id)] = !anyOpen; });
+  _waSaveDomOpenGrps();
+  waRenderDomains();
+}
+function waRenderDomains() {
+  const zones = (DOM_ZONES || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base' }));
+  const recs = DOM_RECS || [];
+  const q = (($('dom-search') && $('dom-search').value) || '').trim().toLowerCase();
+  const tp = (($('dom-type-filter') && $('dom-type-filter').value) || '').trim().toUpperCase();
+  const cfCnt = zones.filter(z => z.provider !== 'arvan').length;
+  const arCnt = zones.filter(z => z.provider === 'arvan').length;
+
+  const chipsBox = $('dom-prov-chips');
+  if (chipsBox) {
+    const chips = [
+      ['all', lang === 'fa' ? 'همه دامنه‌ها' : 'All Domains', zones.length],
+      ...(cfCnt ? [['cloudflare', 'Cloudflare', cfCnt]] : []),
+      ...(arCnt ? [['arvan', 'ArvanCloud', arCnt]] : [])
+    ];
+    chipsBox.innerHTML = chips.map(([k, lbl, cnt]) =>
+      `<button type="button" class="wa-chip ${_waDomProvFilter === k ? 'active' : ''}" onclick="waSetDomProvFilter('${k}')"><span>${esc(lbl)}</span><span class="wa-chip-cnt">${cnt}</span></button>`
+    ).join('');
+  }
+
+  const listBox = $('dom-list');
+  if (!listBox) return;
+  const filteredZones = zones.filter(z => {
+    if (_waDomProvFilter === 'cloudflare' && z.provider === 'arvan') return false;
+    if (_waDomProvFilter === 'arvan' && z.provider !== 'arvan') return false;
+    return true;
+  });
+
+  if (!filteredZones.length && !recs.length) {
+    listBox.innerHTML = `<div class="wa-empty">${lang === 'fa' ? 'رکورد DNS ثبت نشده است.' : 'No DNS records synced.'}</div>`;
+    return;
+  }
+
+  const byZone = new Map();
+  filteredZones.forEach(z => byZone.set(String(z.id), { zone: z, recs: [] }));
+  recs.forEach(r => {
+    const zk = String(r.zone_id || '');
+    if (!byZone.has(zk)) {
+      if (_waDomProvFilter !== 'all') return;
+      byZone.set(zk, { zone: { id: zk, name: r.zone_name || zk || 'DNS', provider: r.provider || 'cloudflare' }, recs: [] });
+    }
+    byZone.get(zk).recs.push(r);
+  });
+
+  const defaultOpen = filteredZones.length <= 3;
+  const groupsHtml = Array.from(byZone.values()).map(({ zone, recs: zRecs }) => {
+    const matched = zRecs.filter(r => {
+      if (tp && String(r.type || '').toUpperCase() !== tp) return false;
+      if (q) {
+        const hay = `${zone.name || ''} ${r.name || ''} ${r.content || ''} ${r.server_name || ''} ${r.type || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    if ((q || tp) && !matched.length && !(q && String(zone.name || '').toLowerCase().includes(q))) return '';
+    const zk = String(zone.id);
+    const isArvan = zone.provider === 'arvan';
+    const srvCnt = matched.filter(r => r.server_id).length;
+    const isOpen = (q || tp) ? true : (zk in _waDomOpenGrps ? !!_waDomOpenGrps[zk] : defaultOpen);
+    const rowsHtml = matched.length ? matched.map(rec => `
+      <div class="wa-dom-rec">
+        <div class="wa-between" style="gap:6px;">
+          <strong class="mono" style="font-size:.77rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; direction:ltr;">${esc(rec.name)}</strong>
+          <div class="wa-row" style="gap:4px; flex-shrink:0;">
+            ${rec.server_name ? `<span class="wa-pill ${rec.server_role === 'iran' ? 'ok' : 'sky'}" style="font-size:.61rem; padding:1px 6px;">${esc(rec.server_name)}</span>` : ''}
+            <span class="wa-pill ${rec.proxied ? 'warn' : 'sky'} mono" style="font-size:.63rem; padding:1.5px 6px;">${esc(rec.type)}${rec.proxied ? ' ' + waIco('cloud',10) : ''}</span>
+            <button type="button" class="wa-btn xs bad" style="padding:3px 6px;" data-zid="${esc(rec.zone_id)}" data-rid="${esc(rec.id)}" onclick="waDeleteDnsRecord(this.dataset.zid, this.dataset.rid)">${waIco('x',11)}</button>
+          </div>
+        </div>
+        <div class="mono" style="font-size:.72rem; color:var(--muted); margin-top:3px; cursor:pointer; word-break:break-all; direction:ltr;" data-val="${esc(rec.content)}" onclick="copyText(this.dataset.val,'IP')">${esc(rec.content)}</div>
+      </div>`).join('')
+      : `<div style="padding:8px 4px; font-size:.74rem; color:var(--muted); text-align:center;">${lang === 'fa' ? 'رکوردی در این دامنه یافت نشد.' : 'No records in this domain.'}</div>`;
+
+    return `<div class="wa-dom-grp ${isOpen ? 'is-open' : ''}" id="wa-dg-${esc(zk)}">
+      <div class="wa-dom-grp-hdr" data-zid="${esc(zk)}" onclick="waToggleDomGroup(this.dataset.zid)">
+        <div class="wa-dom-grp-l">
+          <span class="wa-dom-prov ${isArvan ? 'arvan' : 'cf'}">${isArvan ? 'ARVAN' : 'CF'}</span>
+          <span class="wa-dom-grp-name mono">${esc(zone.name)}</span>
+        </div>
+        <div class="wa-dom-grp-r">
+          ${srvCnt ? `<span class="wa-pill ok mono" style="font-size:.61rem; padding:1px 6px;">${srvCnt} srv</span>` : ''}
+          <span class="wa-pill mono" style="font-size:.63rem; padding:1px 6px;">${matched.length}</span>
+          <button type="button" class="wa-btn xs ok" style="padding:2px 6px;" data-zid="${esc(zk)}" onclick="event.stopPropagation(); waOpenDnsRecModal(this.dataset.zid)" title="${lang === 'fa' ? 'افزودن رکورد به این دامنه' : 'Add record to this domain'}">+</button>
+          <span class="wa-dom-chev">${waIco('chevDown',14)}</span>
+        </div>
+      </div>
+      <div class="wa-dom-grp-body">${rowsHtml}</div>
+    </div>`;
+  }).filter(Boolean).join('');
+
+  listBox.innerHTML = groupsHtml || `<div class="wa-empty">${lang === 'fa' ? 'دامنه یا رکوردی با این فیلتر یافت نشد.' : 'No matching domains or records.'}</div>`;
+}
 async function waLoadDomains() {
   const r = await api('api/cloudflare/status');
   if (!r || !r.ok) return;
@@ -8537,18 +8812,9 @@ async function waLoadDomains() {
   }
   const zLbl = lang === 'fa' ? 'دامنه‌ها:' : 'Zones:';
   const rLbl = lang === 'fa' ? 'رکوردها:' : 'Records:';
-  $('dom-summary').innerHTML = `<div class="wa-between"><span>${zLbl} <b>${zones.length}</b> · ${rLbl} <b>${recs.length}</b></span><span class="wa-pill ok mono">${r.config && (r.config.enabled || r.config.arvan_enabled) ? 'CONNECTED' : 'OFF'}</span></div>`;
-  $('dom-list').innerHTML = recs.slice(0, 60).map(rec => `
-    <div class="wa-item-card">
-      <div class="wa-between">
-        <strong class="mono" style="font-size:.78rem;">${esc(rec.name)}</strong>
-        <div class="wa-row" style="gap:5px;">
-          <span class="wa-pill ${rec.proxied ? 'warn' : 'sky'} mono">${esc(rec.type)} ${rec.proxied ? waIco('cloud',11) : ''}</span>
-          <button type="button" class="wa-btn sm bad" data-zid="${esc(rec.zone_id)}" data-rid="${esc(rec.id)}" onclick="waDeleteDnsRecord(this.dataset.zid, this.dataset.rid)">${waIco('x',13)}</button>
-        </div>
-      </div>
-      <div class="mono" style="font-size:.72rem; color:var(--muted); margin-top:4px; cursor:pointer;" data-val="${esc(rec.content)}" onclick="copyText(this.dataset.val,'IP')">${esc(rec.content)}</div>
-    </div>`).join('') || `<div class="wa-empty">${lang === 'fa' ? 'رکورد DNS ثبت نشده است.' : 'No DNS records synced.'}</div>`;
+  const srvMatched = recs.filter(x => x.server_id).length;
+  $('dom-summary').innerHTML = `<div class="wa-between" style="flex-wrap:wrap; gap:6px;"><span>${zLbl} <b>${zones.length}</b> · ${rLbl} <b>${recs.length}</b>${srvMatched ? ` · <span style="color:var(--green);">${srvMatched} srv</span>` : ''}</span><span class="wa-pill ok mono">${r.config && (r.config.enabled || r.config.arvan_enabled) ? 'CONNECTED' : 'OFF'}</span></div>`;
+  waRenderDomains();
 }
 async function waSaveDnsCfg() {
   const base = _waDnsCfgCache ? Object.assign({}, _waDnsCfgCache) : {};
@@ -8566,9 +8832,12 @@ async function waSaveDnsCfg() {
   if (r && r.ok) { toast('' + (lang === 'fa' ? 'تنظیمات API ذخیره شد' : 'API config saved')); $('dom-cfg-card').classList.add('hidden'); waSyncDNS(); }
   else toast((r && r.error) || 'Failed', true);
 }
-function waOpenDnsRecModal() {
+function waOpenDnsRecModal(preZoneId) {
   if (!DOM_ZONES.length) { toast(lang === 'fa' ? 'ابتدا DNS را همگام‌سازی کنید' : 'Sync DNS first', true); return; }
   $('wdr-zone').innerHTML = DOM_ZONES.map(z => `<option value="${esc(z.id)}">${esc(z.name)} (${esc(z.provider || 'cf')})</option>`).join('');
+  if (preZoneId && $('wdr-zone').querySelector(`option[value="${CSS.escape ? CSS.escape(String(preZoneId)) : String(preZoneId)}"]`)) {
+    $('wdr-zone').value = String(preZoneId);
+  }
   $('wdr-name').value = '';
   $('wdr-val').value = '';
   waOpenM('m-dns-rec');
@@ -9523,14 +9792,34 @@ async function waInstallSingleEngine(srvId, engKey, btnEl) {
   if (btnEl) btnEl.disabled = true;
   toast((lang === 'fa' ? 'در حال نصب ' : 'Installing ') + engKey + '...');
   try {
-    const r = await api(`api/servers/${srvId}/setup/run`, 'POST', { action: 'engine', engine: engKey, source: src }, 95000);
+    const r = await api(`api/servers/${srvId}/setup/live`, 'POST', { action: 'engine', engine: engKey, source: src }, 30000);
     if (r && r.ok) {
-      toast(engKey + (lang === 'fa' ? ' با موفقیت نصب شد' : ' installed'));
-      waProbeServerEngines();
+      if ($('weng-live-box')) $('weng-live-box').classList.remove('hidden');
+      if ($('weng-live-msg')) $('weng-live-msg').textContent = (lang === 'fa' ? 'در حال نصب ' : 'Installing ') + engKey + '...';
+      if ($('weng-live-pct')) $('weng-live-pct').textContent = '10%';
+      if ($('weng-live-bar')) $('weng-live-bar').style.width = '10%';
+      if (_wengPoll) clearInterval(_wengPoll);
+      _wengPoll = setInterval(async () => {
+        const st = await api(`api/servers/${srvId}/setup/live`).catch(() => null);
+        if (!st || !st.ok || !st.job) return;
+        const j = st.job;
+        const pct = Math.max(0, Math.min(100, j.percent || 0));
+        if ($('weng-live-pct')) $('weng-live-pct').textContent = pct + '%';
+        if ($('weng-live-bar')) $('weng-live-bar').style.width = pct + '%';
+        if ($('weng-live-msg')) $('weng-live-msg').textContent = (lang === 'fa' ? (j.stage_fa || j.stage) : (j.stage || j.stage_fa)) || '...';
+        if (!j.running && j.done) {
+          clearInterval(_wengPoll); _wengPoll = null;
+          if (btnEl) btnEl.disabled = false;
+          if (j.error) toast(j.error, true);
+          else toast(engKey + (lang === 'fa' ? ' با موفقیت نصب شد' : ' installed'));
+          waProbeServerEngines();
+        }
+      }, 1400);
     } else {
+      if (btnEl) btnEl.disabled = false;
       toast((r && r.error) || 'Install failed', true);
     }
-  } finally {
+  } catch (e) {
     if (btnEl) btnEl.disabled = false;
   }
 }

@@ -108,7 +108,7 @@ func gzipEmbeddedFileServer(subFS fs.FS, resolveRoot func(*http.Request) string)
 			if rel == "" {
 				rel = "index.html"
 			}
-			w.Header().Add("Vary", "Cookie")
+			w.Header().Add("Vary", "Cookie, User-Agent, Sec-CH-UA-Mobile")
 			w.Header().Set("Cache-Control", "no-store, no-cache, must-revalidate")
 		} else {
 			rel = strings.TrimPrefix(r.URL.Path, "/")
@@ -370,6 +370,13 @@ func main() {
 					MaxAge:   31536000,
 					SameSite: http.SameSiteLaxMode,
 				})
+				http.SetCookie(w, &http.Cookie{
+					Name:     "mc_ui_explicit",
+					Value:    "1",
+					Path:     "/",
+					MaxAge:   31536000,
+					SameSite: http.SameSiteLaxMode,
+				})
 			}
 			http.Redirect(w, r, baseScope, http.StatusFound)
 		}
@@ -379,6 +386,23 @@ func main() {
 	innerMux.HandleFunc("/simple.html", redirectCleanMode("simple"))
 	innerMux.HandleFunc("/test.html", redirectCleanMode("test"))
 	innerMux.HandleFunc("/index.html", redirectCleanMode("advanced"))
+
+	isMobileBrowserRequest := func(r *http.Request) bool {
+		if strings.TrimSpace(r.Header.Get("Sec-CH-UA-Mobile")) == "?1" {
+			return true
+		}
+		ua := strings.ToLower(r.Header.Get("User-Agent"))
+		if ua == "" {
+			return false
+		}
+		if strings.Contains(ua, "iphone") || strings.Contains(ua, "ipod") ||
+			strings.Contains(ua, "windows phone") || strings.Contains(ua, "iemobile") ||
+			strings.Contains(ua, "opera mini") || strings.Contains(ua, "blackberry") ||
+			strings.Contains(ua, "mobile safari") || strings.Contains(ua, "mobile/") {
+			return true
+		}
+		return strings.Contains(ua, "android") && strings.Contains(ua, "mobile")
+	}
 
 	resolveRootFile := func(r *http.Request) string {
 		cleanP := strings.TrimRight(r.URL.Path, "/")
@@ -391,11 +415,22 @@ func main() {
 		if enableWebAppPWA && r.URL.Query().Get("pwa") == "1" {
 			return "simple.html"
 		}
+		isMob := isMobileBrowserRequest(r)
+		explicitMobChoice := false
+		if ec, err := r.Cookie("mc_ui_explicit"); err == nil && strings.TrimSpace(ec.Value) == "1" {
+			explicitMobChoice = true
+		}
 		mode := ""
 		if qm := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("mode"))); qm != "" {
 			mode = qm
+			explicitMobChoice = true
 		} else if c, err := r.Cookie("mc_ui_mode"); err == nil {
 			mode = strings.ToLower(strings.TrimSpace(c.Value))
+		}
+		// On mobile web browsers, default automatically to the Mobile WebApp (simple.html)
+		// unless the user explicitly opted into Desktop/Test mode via switcher or ?mode=.
+		if enableWebAppPWA && isMob && !explicitMobChoice {
+			return "simple.html"
 		}
 		if mode == "" {
 			mode = strings.ToLower(strings.TrimSpace(store.GetSetting("ui_mode")))
