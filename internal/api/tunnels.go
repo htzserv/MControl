@@ -2474,9 +2474,72 @@ print("SPEED={:.2f}".format(mbps))
 	for i, s := range staleSess {
 		h.cleanupProtoSession(staleIDs[i], s)
 	}
+	// Pick non-ephemeral, verified-free (ctrlPort, dataPort) outside Linux's default 32768-60999
+	// outbound ephemeral range so busy proxy/VPN nodes never fail with "bind: address already in use".
+	pickFreeTestPortPair := func(exclude ...int) (int, int) {
+		busy := map[int]bool{}
+		for _, p := range exclude {
+			if p > 0 {
+				busy[p] = true
+			}
+		}
+		if existing, lerr := h.store.ListTunnels(); lerr == nil {
+			for _, t := range existing {
+				if t.TunnelPort > 0 {
+					busy[t.TunnelPort] = true
+				}
+				for _, p := range parseOpsPorts(t.Ports) {
+					busy[p] = true
+				}
+			}
+		}
+		const probeBusyCmd = `if command -v ss >/dev/null 2>&1; then
+  (ss -Htan 2>/dev/null; ss -Huan 2>/dev/null) | awk '{a=$4; sub(/^.*:/,"",a); p=a+0; if(p>=21200 && p<=30999) print p}' | sort -u
+fi`
+		var bMu sync.Mutex
+		var bwg sync.WaitGroup
+		bwg.Add(2)
+		probeNode := func(srv *db.Server) {
+			defer bwg.Done()
+			res := h.runOnServer(srv, probeBusyCmd, 3*time.Second)
+			if res.Output == "" {
+				return
+			}
+			bMu.Lock()
+			for _, ln := range strings.Split(res.Output, "\n") {
+				if p, err := strconv.Atoi(strings.TrimSpace(ln)); err == nil && p >= 21200 && p <= 30999 {
+					busy[p] = true
+				}
+			}
+			bMu.Unlock()
+		}
+		go probeNode(iranSrv)
+		go probeNode(forSrv)
+		bwg.Wait()
+
+		pickIn := func(lo, span int) int {
+			for attempt := 0; attempt < 64; attempt++ {
+				var rb [2]byte
+				_, _ = rand.Read(rb[:])
+				cand := lo + ((int(rb[0])<<8)|int(rb[1]))%span
+				if !busy[cand] {
+					busy[cand] = true
+					return cand
+				}
+			}
+			for p := lo; p < lo+span; p++ {
+				if !busy[p] {
+					busy[p] = true
+					return p
+				}
+			}
+			return lo
+		}
+		return pickIn(21200, 4800), pickIn(26200, 4800)
+	}
+
 	testID := int64(9500 + ((id*7 + seq) % 390))
-	ctrlPort := 45200 + int((time.Now().UnixNano()/1000+seq*37)%3500)
-	dataPort := 51200 + int((time.Now().UnixNano()/1000+seq*53)%3500)
+	ctrlPort, dataPort := pickFreeTestPortPair()
 	testSub := fmt.Sprintf("10.250.%d", 10+int(seq%200))
 	testUnit := fmt.Sprintf("mcontrol-tun-%d", testID)
 	testIf := fmt.Sprintf("mctun%d", testID)
@@ -2552,37 +2615,46 @@ ip -6 tunnel del %s 2>/dev/null || true
 			testExtra = string(eb)
 		}
 	}
-	testTun := &db.Tunnel{
-		ID:              testID,
-		Name:            "proto-test-" + eng,
-		Engine:          eng,
-		Transport:       trans,
-		IranServerID:    effIranID,
-		ForeignServerID: effForID,
-		TunnelPort:      ctrlPort,
-		Token:           testTok,
-		Ports:           strconv.Itoa(dataPort),
-		Forwarder:       "iptables",
-		Subnet:          testSub,
-		LBMode:          "none",
-		ExtraJSON:       testExtra,
-	}
 
-	iranCmd, forCmd := buildTunnelDeployScripts(testTun, iranSrv, forSrv, []int{dataPort}, h.panelInstanceID())
-	// Speed up ephemeral test deploy: skip `systemctl enable`, redundant sysctl/mangle rewrite, shorten sleep, and isolate lock from production /run/mc-ipt.lock
-	fastEphemDeploy := func(s string) string {
-		s = strings.ReplaceAll(s, "systemctl enable "+testUnit+".service", "true")
-		s = strings.ReplaceAll(s, tunnelKernelSysctlTuning, "true")
-		s = strings.ReplaceAll(s, "sleep 1.4", "sleep 0.45")
-		s = strings.ReplaceAll(s, "sleep 1.6", "sleep 0.6")
-		s = strings.ReplaceAll(s, "flock -w 10 200", "flock -w 3 200")
-		s = strings.ReplaceAll(s, "200>/run/mc-ipt.lock", "200>/run/mc-pt-ipt.lock")
-		return s
-	}
-	iranCmd = fastEphemDeploy(iranCmd)
-	forCmd = fastEphemDeploy(forCmd)
+	isKernel := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || isMPKernel || isBPIface || isEZTun
+	isUDPOnly := (eng == "backhaul" && baseT == "udp") ||
+		(eng == "backpack" && backpackIsUDPOnly(baseT)) ||
+		(eng == "mpulse" && (mpulseIsUDPOnly(baseT) || normalizeMPulseTransport(baseT).Transport == "udp-game" || normalizeMPulseTransport(baseT).Transport == "pulse-udp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcpmux"))
 
-	openTestPort := fmt.Sprintf(`for _p in %d %d; do
+	preStopTestUnit := fmt.Sprintf("systemctl stop %s.service 2>/dev/null || true\nsystemctl kill -s SIGKILL %s.service 2>/dev/null || true\n", testUnit, testUnit)
+
+	buildAndDeploy := func() (sshclient.Result, sshclient.Result) {
+		testTun := &db.Tunnel{
+			ID:              testID,
+			Name:            "proto-test-" + eng,
+			Engine:          eng,
+			Transport:       trans,
+			IranServerID:    effIranID,
+			ForeignServerID: effForID,
+			TunnelPort:      ctrlPort,
+			Token:           testTok,
+			Ports:           strconv.Itoa(dataPort),
+			Forwarder:       "iptables",
+			Subnet:          testSub,
+			LBMode:          "none",
+			ExtraJSON:       testExtra,
+		}
+
+		iranCmd, forCmd := buildTunnelDeployScripts(testTun, iranSrv, forSrv, []int{dataPort}, h.panelInstanceID())
+		// Speed up ephemeral test deploy: skip `systemctl enable`, redundant sysctl/mangle rewrite, shorten sleep, and isolate lock from production /run/mc-ipt.lock
+		fastEphemDeploy := func(s string) string {
+			s = strings.ReplaceAll(s, "systemctl enable "+testUnit+".service", "true")
+			s = strings.ReplaceAll(s, tunnelKernelSysctlTuning, "true")
+			s = strings.ReplaceAll(s, "sleep 1.4", "sleep 0.45")
+			s = strings.ReplaceAll(s, "sleep 1.6", "sleep 0.6")
+			s = strings.ReplaceAll(s, "flock -w 10 200", "flock -w 3 200")
+			s = strings.ReplaceAll(s, "200>/run/mc-ipt.lock", "200>/run/mc-pt-ipt.lock")
+			return preStopTestUnit + s
+		}
+		iranCmd = fastEphemDeploy(iranCmd)
+		forCmd = fastEphemDeploy(forCmd)
+
+		openTestPort := fmt.Sprintf(`for _p in %d %d; do
   iptables -w 2 -I INPUT -p tcp --dport "$_p" -m comment --comment %s -j ACCEPT 2>/dev/null || true
   iptables -w 2 -I INPUT -p udp --dport "$_p" -m comment --comment %s -j ACCEPT 2>/dev/null || true
   ip6tables -w 2 -I INPUT -p tcp --dport "$_p" -m comment --comment %s -j ACCEPT 2>/dev/null || true
@@ -2590,16 +2662,11 @@ ip -6 tunnel del %s 2>/dev/null || true
 done
 `, ctrlPort, dataPort, sshclient.ShQuote(ptTag), sshclient.ShQuote(ptTag), sshclient.ShQuote(ptTag), sshclient.ShQuote(ptTag))
 
-	isKernel := eng == "gre" || eng == "ip6gre" || eng == "ipip" || eng == "vxlan" || isMPKernel || isBPIface || isEZTun
-
-	// Embed the detached Foreign dual-stack sink directly inside forCmd (single-quoted Python, all 3 FDs closed).
-	// Supports 'P' (fast ping), 'D' (1.8s Foreign -> Iran download speed stream), and 'S' (legacy upload sink).
-	var sinkLaunch string
-	isUDPOnly := (eng == "backhaul" && baseT == "udp") ||
-		(eng == "backpack" && backpackIsUDPOnly(baseT)) ||
-		(eng == "mpulse" && (mpulseIsUDPOnly(baseT) || normalizeMPulseTransport(baseT).Transport == "udp-game" || normalizeMPulseTransport(baseT).Transport == "pulse-udp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcp" || normalizeMPulseTransport(baseT).Transport == "pulse-kcpmux"))
-	if isUDPOnly {
-		sinkLaunch = fmt.Sprintf(`
+		// Embed the detached Foreign dual-stack sink directly inside forCmd (single-quoted Python, all 3 FDs closed).
+		// Supports 'P' (fast ping), 'D' (1.8s Foreign -> Iran download speed stream), and 'S' (legacy upload sink).
+		var sinkLaunch string
+		if isUDPOnly {
+			sinkLaunch = fmt.Sprintf(`
 if command -v python3 >/dev/null 2>&1; then
   setsid python3 -c '
 import socket, time
@@ -2633,8 +2700,8 @@ s.close()
 ' </dev/null >/dev/null 2>&1 &
   echo $! > %s
 fi`, dataPort, dataPort, sinkPidFile)
-	} else {
-		sinkLaunch = fmt.Sprintf(`
+		} else {
+			sinkLaunch = fmt.Sprintf(`
 if command -v python3 >/dev/null 2>&1; then
   setsid python3 -c '
 import socket, threading, time
@@ -2689,30 +2756,53 @@ s.close()
 ' </dev/null >/dev/null 2>&1 &
   echo $! > %s
 fi`, dataPort, dataPort, sinkPidFile)
+		}
+
+		iranCmd = openTestPort + iranCmd
+		forCmd = openTestPort + sinkLaunch + "\n" + forCmd
+
+		var rI, rF sshclient.Result
+		if tunnelBaseNeedsForeignFirst(eng, trans) {
+			// Direct Iran -> Foreign tunnels: start Foreign listener FIRST to avoid handshake race
+			rF = h.runOnServer(forSrv, forCmd, 16*time.Second)
+			if rF.Err == nil {
+				rI = h.runOnServer(iranSrv, iranCmd, 16*time.Second)
+			}
+		} else if tunnelBaseNeedsIranFirst(eng, trans) {
+			// Reverse userspace tunnels: start Iran listener FIRST so Foreign dialer connects cleanly on first try
+			rI = h.runOnServer(iranSrv, iranCmd, 16*time.Second)
+			if rI.Err == nil {
+				rF = h.runOnServer(forSrv, forCmd, 16*time.Second)
+			}
+		} else {
+			var wg sync.WaitGroup
+			wg.Add(2)
+			go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranCmd, 16*time.Second) }()
+			go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forCmd, 16*time.Second) }()
+			wg.Wait()
+		}
+		return rI, rF
 	}
 
-	iranCmd = openTestPort + iranCmd
-	forCmd = openTestPort + sinkLaunch + "\n" + forCmd
-
-	var rI, rF sshclient.Result
-	if tunnelBaseNeedsForeignFirst(eng, trans) {
-		// Direct Iran -> Foreign tunnels: start Foreign listener FIRST to avoid handshake race
-		rF = h.runOnServer(forSrv, forCmd, 16*time.Second)
-		if rF.Err == nil {
-			rI = h.runOnServer(iranSrv, iranCmd, 16*time.Second)
+	rI, rF := buildAndDeploy()
+	// Transparent 1-time retry on rare port bind race ("address already in use") with a fresh free port pair.
+	if rI.Err != nil || rF.Err != nil {
+		combErr := strings.ToLower(rI.Output + " " + rF.Output)
+		if rI.Err != nil {
+			combErr += " " + strings.ToLower(rI.Err.Error())
 		}
-	} else if tunnelBaseNeedsIranFirst(eng, trans) {
-		// Reverse userspace tunnels: start Iran listener FIRST so Foreign dialer connects cleanly on first try
-		rI = h.runOnServer(iranSrv, iranCmd, 16*time.Second)
-		if rI.Err == nil {
-			rF = h.runOnServer(forSrv, forCmd, 16*time.Second)
+		if rF.Err != nil {
+			combErr += " " + strings.ToLower(rF.Err.Error())
 		}
-	} else {
-		var wg sync.WaitGroup
-		wg.Add(2)
-		go func() { defer wg.Done(); rI = h.runOnServer(iranSrv, iranCmd, 16*time.Second) }()
-		go func() { defer wg.Done(); rF = h.runOnServer(forSrv, forCmd, 16*time.Second) }()
-		wg.Wait()
+		if strings.Contains(combErr, "address already in use") {
+			var rwg sync.WaitGroup
+			rwg.Add(2)
+			go func() { defer rwg.Done(); _ = h.runOnServer(iranSrv, cleanupSide, 15*time.Second) }()
+			go func() { defer rwg.Done(); _ = h.runOnServer(forSrv, cleanupSide, 15*time.Second) }()
+			rwg.Wait()
+			ctrlPort, dataPort = pickFreeTestPortPair(ctrlPort, dataPort)
+			rI, rF = buildAndDeploy()
+		}
 	}
 
 	if rI.Err != nil || rF.Err != nil {
@@ -6632,12 +6722,12 @@ func (h *Handler) handleLinkTest(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	// Always pick a fresh random high port (20000..59999) unless caller explicitly specifies a valid custom port
+	// Always pick a fresh random non-ephemeral port (20200..31999, outside Linux 32768-60999) unless caller specifies a custom port
 	if req.Port <= 0 || req.Port > 65535 {
 		var rb [2]byte
 		_, _ = rand.Read(rb[:])
 		rVal := (int(rb[0]) << 8) | int(rb[1])
-		req.Port = 20000 + (rVal % 40000)
+		req.Port = 20200 + (rVal % 11800)
 	}
 	reverseMode := true
 	if req.Reverse != nil {

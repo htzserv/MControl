@@ -7117,18 +7117,6 @@ body[data-eco="1"] .tun-vip-pill {
   justify-content: center;
   white-space: nowrap;
 }
-.te-proto-warn {
-  display: none;
-  padding: 8px 11px;
-  border-radius: 10px;
-  margin-bottom: 10px;
-  font-size: .75rem;
-  line-height: 1.45;
-  color: var(--yellow, #f59e0b);
-  background: color-mix(in srgb, var(--yellow, #f59e0b) 11%, var(--row));
-  border: 1px solid color-mix(in srgb, var(--yellow, #f59e0b) 42%, var(--border));
-}
-.te-proto-warn.show { display: block; }
 #tunnels-list .tun-line-route {
   display: flex;
   align-items: center;
@@ -36230,18 +36218,9 @@ function syncTeMpIpMode() {
 function updateEditProtoWarn() {
   syncTeMpIpMode();
   if (typeof clearTeTestResult === 'function') clearTeTestResult();
-  const w = $('te-proto-warn');
   const btn = $('btn-te-save');
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const switched = isEditProtoSwitched();
-  if (w) {
-    w.classList.toggle('show', switched);
-    if (switched) {
-      w.textContent = fa
-        ? 'نوع پروتکل تغییر کرد — با ذخیره، تانل قبلی به‌صورت خودکار حذف شده و پروتکل جدید با حفظ تمام پورت‌ها و سرورها ساخته می‌شود.'
-        : 'Protocol changed — saving will automatically remove the old tunnel and deploy the new protocol while keeping all ports & servers.';
-    }
-  }
   if (btn && !btn.disabled) {
     btn.textContent = switched
       ? (fa ? 'حذف قبلی و ساخت پروتکل جدید' : 'Switch Protocol & Redeploy')
@@ -41140,7 +41119,6 @@ window.addEventListener('message', (ev) => {
         <select id="te-trans" onchange="if(mcCanonicalEng($('te-engine').value)==='paqet' && typeof mcSyncPaqetPresetUI==='function') mcSyncPaqetPresetUI('te', this.value); updateEditProtoWarn()"></select>
       </div>
     </div>
-    <div id="te-proto-warn" class="te-proto-warn"></div>
     <div class="row2">
       <div class="field"><label>Tunnel Port</label><input id="te-tport" type="number" oninput="teSchedulePortConflictCheck()"></div>
       <div class="field"><label>Token</label><input id="te-tok" class="mono"></div>

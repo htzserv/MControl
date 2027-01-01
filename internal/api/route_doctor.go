@@ -140,7 +140,7 @@ func (h *Handler) handleTunnelRouteProfile(w http.ResponseWriter, r *http.Reques
 		go func() {
 			defer wg.Done()
 			base := int(time.Now().UnixNano() % 900)
-			frProbePort := 54800 + base
+			frProbePort := 24200 + base
 			tag := fmt.Sprintf("mc_rp_f_%d", frProbePort)
 			irTag := fmt.Sprintf("mc_rp_i_%d", frProbePort)
 			tokBase := fmt.Sprintf("%04d", base)
@@ -513,7 +513,7 @@ fi
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			irProbePort := 55800 + int(time.Now().UnixNano()%900)
+			irProbePort := 25200 + int(time.Now().UnixNano()%900)
 			tag := fmt.Sprintf("mc_rp_i_%d", irProbePort)
 
 			irSrvCmd := fmt.Sprintf(`(
