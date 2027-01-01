@@ -8607,46 +8607,74 @@ body[data-mc-advanced2="true"] .m4-srv-foot-acts > .btn {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Dedicated Connection Test Tab (3-second verdict UI) */
-.rt-shell { display: flex; flex-direction: column; gap: 14px; max-width: 960px; margin: 0 auto; }
-.rt-bar {
-  display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end;
-  padding: 16px; border-radius: 18px; background: var(--surface); border: 1.2px solid var(--border);
+/* Twin Side-by-Side Route & DPI Test Bubble inside New/Edit Tunnel Modals */
+.m4-twin-wrap {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 1200px;
+  margin: auto;
+  direction: ltr;
 }
-.rt-bar .field { margin: 0; }
+.m4-twin-wrap .card.modal-box { direction: inherit; }
+body[dir="rtl"] .m4-twin-wrap .card.modal-box { direction: rtl; }
+.m4-twin-main { flex: 0 1 600px; width: 100%; max-width: 600px; margin: 0 !important; }
+.m4-twin-main.is-edit { flex-basis: 640px; max-width: 640px; }
+.m4-twin-side {
+  display: none;
+  flex: 0 1 540px;
+  width: 100%;
+  max-width: 540px;
+  margin: 0 !important;
+  max-height: 88vh;
+  overflow-y: auto;
+  animation: m4SidePop .22s cubic-bezier(.22, .9, .36, 1);
+}
+.m4-twin-wrap.has-side .m4-twin-side { display: flex; flex-direction: column; gap: 10px; }
+@keyframes m4SidePop {
+  from { opacity: 0; transform: translateX(18px) scale(.98); }
+  to   { opacity: 1; transform: none; }
+}
 .rt-verdict {
-  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
-  padding: 18px 20px; border-radius: 18px; border: 1.5px solid var(--border); background: var(--surface);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 13px 15px; border-radius: 15px; border: 1.5px solid var(--border); background: var(--row);
 }
-.rt-verdict.is-good { border-color: color-mix(in srgb, var(--green,#10b981) 55%, var(--border)); background: color-mix(in srgb, var(--green,#10b981) 8%, var(--surface)); }
-.rt-verdict.is-limited { border-color: color-mix(in srgb, var(--yellow,#f59e0b) 55%, var(--border)); background: color-mix(in srgb, var(--yellow,#f59e0b) 8%, var(--surface)); }
-.rt-verdict.is-blocked { border-color: color-mix(in srgb, var(--red,#ef4444) 55%, var(--border)); background: color-mix(in srgb, var(--red,#ef4444) 8%, var(--surface)); }
-.rt-verdict-h { font-size: 1.08rem; font-weight: 800; line-height: 1.3; margin-bottom: 3px; }
-.rt-verdict-sub { font-size: .82rem; color: var(--muted); }
-.rt-pings { display: flex; flex-wrap: wrap; gap: 8px; }
-.rt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.rt-verdict.is-good { border-color: color-mix(in srgb, var(--green,#10b981) 55%, var(--border)); background: color-mix(in srgb, var(--green,#10b981) 9%, var(--surface)); }
+.rt-verdict.is-limited { border-color: color-mix(in srgb, var(--yellow,#f59e0b) 55%, var(--border)); background: color-mix(in srgb, var(--yellow,#f59e0b) 9%, var(--surface)); }
+.rt-verdict.is-blocked { border-color: color-mix(in srgb, var(--red,#ef4444) 55%, var(--border)); background: color-mix(in srgb, var(--red,#ef4444) 9%, var(--surface)); }
+.rt-verdict-h { font-size: .94rem; font-weight: 800; line-height: 1.3; margin-bottom: 2px; }
+.rt-verdict-sub { font-size: .75rem; color: var(--muted); line-height: 1.35; }
+.rt-pings { display: flex; flex-wrap: wrap; gap: 6px; }
+.rt-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .rt-tile {
-  display: flex; flex-direction: column; gap: 5px; padding: 14px 16px;
-  border-radius: 15px; background: var(--surface); border: 1.2px solid var(--border);
+  display: flex; flex-direction: column; gap: 3px; padding: 9px 11px;
+  border-radius: 13px; background: var(--row); border: 1.1px solid var(--border); min-width: 0;
 }
-.rt-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.rt-tile-lbl { font-size: .77rem; font-weight: 700; color: var(--muted); }
-.rt-tile-val { font-size: .88rem; font-weight: 800; }
-.rt-dot { width: 9px; height: 9px; border-radius: 999px; flex: 0 0 auto; background: var(--muted); }
+.rt-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.rt-tile-lbl { font-size: .71rem; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-tile-val { font-size: .78rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rt-dot { width: 8px; height: 8px; border-radius: 999px; flex: 0 0 auto; background: var(--muted); }
 .rt-dot.ok { background: var(--green,#10b981); box-shadow: 0 0 8px color-mix(in srgb, var(--green,#10b981) 55%, transparent); }
 .rt-dot.warn { background: var(--yellow,#f59e0b); }
 .rt-dot.fail { background: var(--red,#ef4444); }
-.rt-recs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.rt-recs { display: flex; flex-direction: column; gap: 7px; }
 .rt-rec {
-  display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 15px 16px;
-  border-radius: 16px; background: var(--surface); border: 1.2px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px;
+  border-radius: 14px; background: var(--row); border: 1.2px solid var(--border); transition: border-color .18s;
 }
-.rt-rec.is-top { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
-.rt-rec-title { font-size: .88rem; font-weight: 800; }
-.rt-rec-sub { font-size: .76rem; color: var(--muted); line-height: 1.4; }
-.rt-rec-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-@media (max-width: 760px) {
-  .rt-bar, .rt-grid, .rt-recs { grid-template-columns: 1fr; }
+.rt-rec.is-top { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.rt-rec.is-applied { border-color: var(--green,#10b981) !important; background: color-mix(in srgb, var(--green,#10b981) 10%, var(--surface)) !important; }
+.rt-rec-title { font-size: .82rem; font-weight: 800; }
+.rt-rec-sub { font-size: .71rem; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+.rt-rec-foot { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+@media (max-width: 1040px) {
+  .m4-twin-wrap.has-side { flex-direction: column; align-items: center; }
+  .m4-twin-side { max-width: 600px; max-height: none; overflow-y: visible; }
+}
+@media (max-width: 560px) {
+  .rt-grid { grid-template-columns: 1fr; }
 }
 .m4-chk-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
 .m4-chk {
@@ -20757,7 +20785,6 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
             </div>
           </div>
           <button type="button" class="btn btn-warn" id="btn-open-msmart" onclick="openMSmartModal()"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> MSmart Benchmark</button>
-          <button type="button" class="btn btn-ghost" id="btn-open-routetest" onclick="switchTab('routetest')"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span> <span id="btn-open-routetest-lbl">Conn Test</span></button>
           <button type="button" class="btn btn-ghost" id="btn-tun-rebuild-all" onclick="openRebuildAllTunnelsModal()" title="Sequential rebuild all active tunnels + rotate control ports">↻ Rebuild All</button>
           <button type="button" class="btn btn-ghost" onclick="loadTunnels()">↻ Refresh</button>
           <div class="mc-pop-wrap">
@@ -20799,28 +20826,6 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
         <pre class="term" id="tun-term" style="height:220px;"></pre>
       </div>
       <button type="button" class="fab-tun" title="New Tunnel" aria-label="New Tunnel" onclick="openNewTunnelModal()">+</button>
-    </section>
-
-    <!-- DEDICATED CONNECTION TEST TAB (3-Second Verdict & Recommended Tunnel) -->
-    <section id="tab-routetest" class="page">
-      <div class="rt-shell">
-        <div class="rt-bar">
-          <div class="field">
-            <label id="rt-lbl-ir">Iran Server</label>
-            <select id="rt-iran" class="m4-bubble-sel" style="width:100% !important;"></select>
-          </div>
-          <div class="field">
-            <label id="rt-lbl-fr">Foreign Server</label>
-            <select id="rt-for" class="m4-bubble-sel" style="width:100% !important;"></select>
-          </div>
-          <button type="button" class="btn btn-sky" id="rt-run-btn" style="min-height:38px; padding:0 20px; border-radius:999px;" onclick="runDedicatedRouteTest()">Run Test (≈5s)</button>
-        </div>
-        <div id="rt-empty" class="card" style="text-align:center; padding:34px 20px;">
-          <h4 id="rt-empty-h" style="color:var(--accent); margin-bottom:6px;">Fast Route &amp; DPI Test</h4>
-          <p id="rt-empty-p" class="hint" style="margin:0;">Select an Iran and Foreign server above to test TCP, Reverse TCP, UDP, real GRE (proto 47), TLS/SNI &amp; IPv4/IPv6 ping in a few seconds.</p>
-        </div>
-        <div id="rt-out" style="display:none; flex-direction:column; gap:12px;"></div>
-      </div>
     </section>
 
     <!-- CLOUDFLARE DOMAINS MANAGER -->
@@ -23999,7 +24004,7 @@ lbl_admin_user: 'Admin username', lbl_admin_pass: 'Admin password (min 8 charact
   setup_done: 'Setup complete! Restarting panel...', setup_url: 'Your permanent MControl URL:', t_random: 'Random',
   login_sub: 'MDesign central control plane', http_warn: 'Plain HTTP: your password is sent unencrypted. Enable HTTPS (tls.crt / tls.key) or use a reverse proxy.',
   ph_user: 'Username', ph_pass: 'Password', btn_login: 'Sign in', theme_toggle: 'Dark / Light', t_mode: 'Dark / Light', t_lang: 'Language', logout: 'Log out',
-  nav_overview: 'Overview', nav_servers: 'Servers', nav_datacenter: 'Datacenter', nav_domains: 'Domains', nav_monitor: 'Uptime', nav_tunnels: 'Tunnels', nav_routetest: 'Conn Test', nav_outbound: 'Outbound', nav_telegram: 'Telegram', nav_core: 'Core', nav_themes: 'Themes', nav_update: 'Update', nav_settings: 'Settings',
+  nav_overview: 'Overview', nav_servers: 'Servers', nav_datacenter: 'Datacenter', nav_domains: 'Domains', nav_monitor: 'Uptime', nav_tunnels: 'Tunnels', nav_outbound: 'Outbound', nav_telegram: 'Telegram', nav_core: 'Core', nav_themes: 'Themes', nav_update: 'Update', nav_settings: 'Settings',
   btn_logs: 'Live logs', btn_update_center: 'Update center', loc_cpu: 'CPU', loc_ram: 'RAM', loc_disk: 'Disk', loc_net: 'Network',
   load_avg: 'Load avg', used_total: 'Used / total', upload: 'Upload', total_traffic: 'Total traffic', net_dl_ul: 'Download / Upload', btn_bak_short: 'Backup', btn_rst_short: 'Restore', toolbox_title: 'Toolbox', uptime_lbl: 'Uptime',
   st_tab_addr: 'Address & Port', st_tab_sec: 'Security & 2FA', st_tab_dl: 'Downloads & Engines', st_tab_def: 'Defaults & Ports', st_def_title: 'Server Defaults & Saved Ports', st_tab_bak: 'Backup & Restore', st_addr_title: 'Panel Address, Port & Web Path', st_sec_title: 'Admin Credentials & 2FA', st_dl_title: 'Tunnel Engines & Panel Sources', btn_save_addr: 'Save & Restart Panel', btn_save_sec: 'Save Security & 2FA', lbl_2fa: 'Two-Factor Authentication (2FA)', lbl_2fa_sub: 'Generate and store TOTP secret key', lbl_2fa_sec: '2FA Secret Key', st_total: 'Total servers', st_iran: 'Iran nodes', st_foreign: 'Foreign nodes', st_online: 'Online',
@@ -24053,7 +24058,7 @@ lbl_admin_user: 'نام کاربری مدیر', lbl_admin_pass: 'رمز عبور
   setup_done: 'راه‌اندازی کامل شد! در حال راه‌اندازی مجدد پنل...', setup_url: 'آدرس دائمی پنل شما:', t_random: 'تصادفی',
   login_sub: 'پنل مرکزی کنترل MDesign', http_warn: 'اتصال HTTP ساده است و رمز شما بدون رمزگذاری ارسال می‌شود. HTTPS (فایل‌های tls.crt و tls.key) یا ریورس‌پروکسی را فعال کنید.',
   ph_user: 'نام کاربری', ph_pass: 'رمز عبور', btn_login: 'ورود', theme_toggle: 'تیره / روشن', t_mode: 'تیره / روشن', t_lang: 'زبان', logout: 'خروج',
-  nav_overview: 'داشبورد', nav_servers: 'سرورها', nav_datacenter: 'دیتاسنتر', nav_domains: 'دامنه‌ها', nav_monitor: 'آپتایم', nav_tunnels: 'تانل‌ها', nav_routetest: 'تست اتصال', nav_outbound: 'اوتباند', nav_telegram: 'تلگرام', nav_core: 'هسته', nav_themes: 'تم‌ها', nav_update: 'آپدیت', nav_settings: 'تنظیمات',
+  nav_overview: 'داشبورد', nav_servers: 'سرورها', nav_datacenter: 'دیتاسنتر', nav_domains: 'دامنه‌ها', nav_monitor: 'آپتایم', nav_tunnels: 'تانل‌ها', nav_outbound: 'اوتباند', nav_telegram: 'تلگرام', nav_core: 'هسته', nav_themes: 'تم‌ها', nav_update: 'آپدیت', nav_settings: 'تنظیمات',
   btn_logs: 'لاگ زنده', btn_update_center: 'مرکز آپدیت', loc_cpu: 'پردازنده', loc_ram: 'حافظه RAM', loc_disk: 'دیسک', loc_net: 'شبکه',
   load_avg: 'میانگین بار', used_total: 'مصرف / کل', upload: 'آپلود', total_traffic: 'ترافیک کل', net_dl_ul: 'دانلود / آپلود', btn_bak_short: 'بکاپ', btn_rst_short: 'ریستور', toolbox_title: 'ابزارهای مستر', uptime_lbl: 'آپتایم',
   st_tab_addr: 'آدرس و پورت', st_tab_sec: 'امنیت و 2FA', st_tab_dl: 'دانلودها و موتورها', st_tab_def: 'پیش‌فرض‌ها و پورت‌ها', st_def_title: 'تنظیمات پیش‌فرض سرورها و پورت‌های ذخیره', st_tab_bak: 'بکاپ و ریستور', st_addr_title: 'آدرس، پورت و مسیر وب پنل', st_sec_title: 'اطلاعات ورود مدیر و 2FA', st_dl_title: 'منابع دانلود موتورها و پنل', btn_save_addr: 'ذخیره و ریستارت پنل', btn_save_sec: 'ذخیره تنظیمات امنیتی', lbl_2fa: 'احراز هویت دو مرحله‌ای (2FA)', lbl_2fa_sub: 'تولید و ذخیره کلید امنیتی TOTP', lbl_2fa_sec: 'کلید مخفی 2FA', st_total: 'کل سرورها', st_iran: 'نودهای ایران', st_foreign: 'نودهای خارج', st_online: 'آنلاین',
@@ -24131,7 +24136,6 @@ const ALL_TABS_CATALOG = [
   { id: 'overview',   i18n: 'nav_overview',   fa: 'داشبورد',       en: 'Overview',         icon: 'grid',    def: true,  descEn: 'Live CPU/RAM/Disk telemetry, metrics history & alerts.', descFa: 'آمار زنده سرور مستر، نمودارها و هشدارها.' },
   { id: 'servers',    i18n: 'nav_servers',    fa: 'سرورها',        en: 'Servers',          icon: 'server',  def: true,  descEn: 'Manage Iran & Foreign nodes, Peer v4, dual/reverse ping & terminal.', descFa: 'مدیریت سرورهای ایران و خارج، Peer v4، پینگ سه‌گانه و ترمینال.' },
   { id: 'tunnels',    i18n: 'nav_tunnels',    fa: 'تانل‌ها',       en: 'Tunnels',          icon: 'route',   def: true,  descEn: 'Backhaul, Rathole, Paqet, GRE/VXLAN/WG & MSmart auto-failover.', descFa: 'مدیریت تانل‌های Backhaul،،، Rathole، Paqet، GRE و MSmart.' },
-  { id: 'routetest',  i18n: 'nav_routetest',  fa: 'تست اتصال',     en: 'Conn Test',        icon: 'pulse',   def: true,  descEn: 'Fast route & DPI test with instant 3-second verdict & tunnel picks.', descFa: 'تست سریع اتصال و DPI با تشخیص فوری و پیشنهاد بهترین تانل.' },
   { id: 'terminal',   i18n: 'nav_terminal',   fa: 'ترمینال',       en: 'Terminal',         icon: 'term',    def: true,  descEn: 'Termius-style multi-tab SSH PTY, Snippets, SFTP File Manager & Keychain.', descFa: 'ترمینال چندتبه سبک ترمیوس، اسنیپت‌ها، فایل‌منیجر SFTP و پسوردهای ذخیره‌شده.' },
   { id: 'monitor',    i18n: 'nav_monitor',    fa: 'آپتایم',        en: 'Uptime',           icon: 'pulse',   def: true,  descEn: 'Uptime monitors, heartbeat bars, alerts & public /status page.', descFa: 'مانیتورینگ آپتایم، نمودار ضربان قلب و صفحه عمومی وضعیت.' },
   { id: 'outbound',   i18n: 'nav_outbound',   fa: 'اوتباند Xray',  en: 'Outbound (Xray)',  icon: 'send',    def: true,  descEn: 'Master isolated Xray SOCKS5 proxy (Single Config & Load Balance).', descFa: 'هسته Xray ایزوله سرور مستر (تک‌کانفیگ فعال و لودبالانس).' },
@@ -24159,15 +24163,7 @@ function loadNavTabsConfig() {
   }
   ALL_TABS_CATALOG.forEach(item => {
     if (!seen.has(item.id)) {
-      const entry = { id: item.id, visible: item.locked ? true : !!item.def };
-      if (item.id === 'routetest') {
-        const tIdx = list.findIndex(x => x.id === 'tunnels');
-        if (tIdx >= 0) {
-          list.splice(tIdx + 1, 0, entry);
-          return;
-        }
-      }
-      list.push(entry);
+      list.push({ id: item.id, visible: item.locked ? true : !!item.def });
     }
   });
   return list;
@@ -26576,7 +26572,6 @@ function switchTab(name) {
   if (name === 'overview') { pollLocalStats(); loadMetricsHistory(); loadOverviewIncidents(); syncServersQuiet(); }
   if (name === 'servers') { syncServersQuiet(); if (typeof loadTunnels === 'function') loadTunnels(); }
   if (name === 'tunnels') { loadTunnels().then(() => { if (curTab === 'tunnels' && typeof startTunnelLivePingPoll === 'function') startTunnelLivePingPoll(); }); loadProfiles(); pollMSmartStatus(); if (typeof loadTunnelHealerStatus === 'function') loadTunnelHealerStatus(true); } else if (typeof stopTunnelLivePingPoll === 'function') { stopTunnelLivePingPoll(); }
-  if (name === 'routetest' && typeof initRouteTestTab === 'function') { initRouteTestTab(); }
   if (name === 'domains') { loadCloudflareStatus(); loadFailoverUI(); }
   if (name === 'monitor') { loadMonitorsTab(); startMonitorLivePoll(); } else { stopMonitorLivePoll(); }
   if (name === 'datacenter') { loadDatacenterTab(); }
@@ -26587,7 +26582,7 @@ function switchTab(name) {
   }
 }
 function openModal(id) { const el = $(id); if (el) el.classList.add('active'); }
-function closeModal(id) { if (id === 'term-modal' && typeof closePtyTerm === 'function') closePtyTerm(); if (id === 'tun-edit-modal' && typeof clearTeTestResult === 'function') clearTeTestResult(); const el = $(id); if (el) el.classList.remove('active'); }
+function closeModal(id) { if (id === 'term-modal' && typeof closePtyTerm === 'function') closePtyTerm(); if (id === 'tun-edit-modal') { if (typeof clearTeTestResult === 'function') clearTeTestResult(); if (typeof mcCloseRouteTestSide === 'function') mcCloseRouteTestSide('edit'); } const el = $(id); if (el) el.classList.remove('active'); }
 
 /* ═══════════════ servers ═══════════════ */
 const openServerIds = new Set();
@@ -36224,6 +36219,8 @@ function openEditTunnelModal(id) {
 
   if (typeof populateTeEndpointFields === 'function') populateTeEndpointFields(t);
   if (typeof clearTeTestResult === 'function') clearTeTestResult();
+  if (typeof mcCloseRouteTestSide === 'function') mcCloseRouteTestSide('edit');
+  if (typeof applyM4TunModalLang === 'function') applyM4TunModalLang();
   if ($('te-pp-res')) { $('te-pp-res').style.display = 'none'; $('te-pp-res').innerHTML = ''; }
   if ($('te-fp')) $('te-fp').value = (_origEx && _origEx.utls_fingerprint) || 'chrome';
   if ($('te-tlsfrag')) $('te-tlsfrag').checked = !!(_origEx && _origEx.tls_fragment === true);
@@ -40972,7 +40969,8 @@ window.addEventListener('message', (ev) => {
 </div>
 
 <div class="modal-bg" id="tun-edit-modal" style="z-index:1140;">
-  <div class="card modal-box" style="max-width:640px;">
+  <div class="m4-twin-wrap" id="te-twin">
+  <div class="card modal-box m4-twin-main is-edit" style="max-width:640px;">
     <div class="toolbar" style="margin-bottom:12px;">
       <h3 style="color:var(--accent);"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span> Live Tunnel Editor</h3>
       <button class="btn btn-danger btn-sm" data-close="tun-edit-modal">Close</button>
@@ -41019,14 +41017,11 @@ window.addEventListener('message', (ev) => {
         </div>
       </div>
     </div>
-    <!-- Compact Route Check strip (full breakdown lives in Conn Test tab) -->
+    <!-- Route & DPI Test trigger (opens twin side bubble on the right) -->
     <div class="m4-pp-bar" id="te-pp-bar" style="margin-top:8px;">
       <div class="m4-pp-head">
-        <span style="font-size:.75rem; font-weight:800; color:var(--muted);" id="te-pp-lbl">Route Check</span>
-        <div class="flexw" style="gap:6px;">
-          <button type="button" class="btn btn-ghost btn-sm" style="border-radius:999px; padding:3px 10px; font-size:.72rem;" onclick="openRouteTestTabFromModal('edit')">Full Test ↗</button>
-          <button type="button" class="btn btn-sky btn-sm" id="te-pp-btn" style="border-radius:999px; padding:3px 11px; font-size:.73rem;" onclick="runTePairPingAndTest()">Quick Check</button>
-        </div>
+        <span style="font-size:.75rem; font-weight:800; color:var(--muted);" id="te-pp-lbl">Route &amp; DPI Test</span>
+        <button type="button" class="btn btn-sky btn-sm" id="te-pp-btn" style="border-radius:999px; padding:4px 13px; font-size:.73rem;" onclick="runTePairPingAndTest()">Test Route</button>
       </div>
       <div class="m4-pp-res" id="te-pp-res" style="display:none;"></div>
     </div>
@@ -41124,6 +41119,21 @@ window.addEventListener('message', (ev) => {
       </div>
     </div>
     </div>
+  </div>
+  <!-- Twin Right-Side Route & DPI Test Bubble for Edit Tunnel -->
+  <div class="card modal-box m4-twin-side" id="te-rt-side">
+    <div class="toolbar" style="margin-bottom:2px;">
+      <div style="min-width:0;">
+        <h3 style="color:var(--accent); margin:0; font-size:.96rem;" id="te-rt-title">Live Route &amp; DPI Test</h3>
+        <div class="hint mono" id="te-rt-route" style="margin:2px 0 0; font-size:.7rem;"></div>
+      </div>
+      <div class="flexw" style="gap:6px;">
+        <button type="button" class="btn btn-sky btn-sm" id="te-rt-rebtn" style="border-radius:999px; padding:4px 11px; font-size:.72rem;" onclick="runTePairPingAndTest()">↻ Re-Test</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="mcCloseRouteTestSide('edit')"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
+      </div>
+    </div>
+    <div id="te-rt-body" style="display:flex; flex-direction:column; gap:10px;"></div>
+  </div>
   </div>
 </div>
 
@@ -46238,9 +46248,10 @@ function renderM4SmartState(j) {
 </script>
 
 
-<!-- MODE 4: QUICK / PRO NEW TUNNEL MODAL (No old ping bloat + Compact IPv4/IPv6 Pair-Ping) -->
+<!-- MODE 4: QUICK / PRO NEW TUNNEL MODAL + TWIN SIDE ROUTE TEST BUBBLE -->
 <div class="modal-bg" id="m4-new-tun-modal" style="z-index:1194;">
-  <div class="card modal-box" style="max-width:600px;">
+  <div class="m4-twin-wrap" id="m4-nt-twin">
+  <div class="card modal-box m4-twin-main" style="max-width:600px;">
     <div class="toolbar" style="margin-bottom:12px;">
       <div class="flexw" style="gap:9px;">
         <h3 style="color:var(--accent); margin:0;" id="m4-nt-title">+ New Tunnel</h3>
@@ -46279,14 +46290,11 @@ function renderM4SmartState(j) {
       </div>
     </div>
 
-    <!-- Compact Route Check strip (full breakdown lives in Conn Test tab) -->
+    <!-- Route & DPI Test trigger (opens twin side bubble on the right) -->
     <div class="m4-pp-bar">
       <div class="m4-pp-head">
-        <span style="font-size:.76rem; font-weight:800; color:var(--muted);" id="m4-pp-lbl">Route Check</span>
-        <div class="flexw" style="gap:6px;">
-          <button type="button" class="btn btn-ghost btn-sm" style="border-radius:999px; padding:3px 10px; font-size:.72rem;" onclick="openRouteTestTabFromModal('new')">Full Test ↗</button>
-          <button type="button" class="btn btn-sky btn-sm" id="m4-pp-btn" style="border-radius:999px; padding:3px 11px; font-size:.73rem;" onclick="runM4PairPing()">Quick Check</button>
-        </div>
+        <span style="font-size:.76rem; font-weight:800; color:var(--muted);" id="m4-pp-lbl">Route &amp; DPI Test</span>
+        <button type="button" class="btn btn-sky btn-sm" id="m4-pp-btn" style="border-radius:999px; padding:4px 13px; font-size:.73rem;" onclick="runM4PairPing()">Test Route</button>
       </div>
       <div class="m4-pp-res" id="m4-pp-res" style="display:none;"></div>
     </div>
@@ -46422,6 +46430,21 @@ function renderM4SmartState(j) {
       </div>
     </div>
     </div>
+  </div>
+  <!-- Twin Right-Side Route & DPI Test Bubble -->
+  <div class="card modal-box m4-twin-side" id="m4-nt-rt-side">
+    <div class="toolbar" style="margin-bottom:2px;">
+      <div style="min-width:0;">
+        <h3 style="color:var(--accent); margin:0; font-size:.96rem;" id="m4-nt-rt-title">Live Route &amp; DPI Test</h3>
+        <div class="hint mono" id="m4-nt-rt-route" style="margin:2px 0 0; font-size:.7rem;"></div>
+      </div>
+      <div class="flexw" style="gap:6px;">
+        <button type="button" class="btn btn-sky btn-sm" id="m4-nt-rt-rebtn" style="border-radius:999px; padding:4px 11px; font-size:.72rem;" onclick="runM4PairPing()">↻ Re-Test</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="mcCloseRouteTestSide('new')"><span class="mc-vi is-err" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></span></button>
+      </div>
+    </div>
+    <div id="m4-nt-rt-body" style="display:flex; flex-direction:column; gap:10px;"></div>
+  </div>
   </div>
 </div>
 
@@ -46652,10 +46675,14 @@ function applyM4TunModalLang() {
   setT('m4-nt-m-pro', 'Pro', 'حرفه‌ای');
   if ($('m4-nt-lbl-ir')) $('m4-nt-lbl-ir').innerHTML = (typeof flagSVG === 'function' ? flagSVG('IR') : '') + ' ' + (fa ? 'سرور ایران' : 'Iran Server');
   if ($('m4-nt-lbl-fr')) $('m4-nt-lbl-fr').innerHTML = M4_GLOBE_SVG + ' ' + (fa ? 'سرور خارج' : 'Foreign Server');
-  setT('m4-pp-lbl', 'Route Check', 'بررسی سریع مسیر');
-  setT('m4-pp-btn', 'Quick Check', 'بررسی سریع');
-  setT('te-pp-lbl', 'Route Check', 'بررسی سریع مسیر');
-  setT('te-pp-btn', 'Quick Check', 'بررسی سریع');
+  setT('m4-pp-lbl', 'Route & DPI Test', 'تست اتصال و DPI');
+  setT('m4-pp-btn', 'Test Route', 'تست اتصال');
+  setT('te-pp-lbl', 'Route & DPI Test', 'تست اتصال و DPI');
+  setT('te-pp-btn', 'Test Route', 'تست اتصال');
+  setT('m4-nt-rt-title', 'Live Route & DPI Test', 'تست کامل مسیر و DPI');
+  setT('te-rt-title', 'Live Route & DPI Test', 'تست کامل مسیر و DPI');
+  setT('m4-nt-rt-rebtn', '↻ Re-Test', '↻ تست مجدد');
+  setT('te-rt-rebtn', '↻ Re-Test', '↻ تست مجدد');
   setT('lbl-sys-doctor', 'Doctor', 'دکتر سیستم');
   setT('m4-pt-lbl', 'MSmart Protocol Test (Live Check)', 'تست پروتکل انتخابی با MSmart');
   setT('m4-pt-btn', 'Test', 'تست');
@@ -46666,7 +46693,6 @@ function applyM4TunModalLang() {
   setT('m4-nt-pro-hdr', 'Advanced / Pro Options', 'تنظیمات پیشرفته (Pro)');
   setT('m4-nt-cancel', 'Cancel', 'انصراف');
   setT('m4-nt-deploy', 'Deploy Tunnel', 'راه‌اندازی تانل');
-  setT('btn-open-routetest-lbl', 'Conn Test', 'تست اتصال');
   setT('m4-st-lbl-autosw', 'Auto-Switch Transport on Outage (with Telegram Alert)', 'سوییچ خودکار ترنسپورت هنگام قطعی (با گزارش تلگرام)');
   m4UpdateTunTrLabel();
   if (typeof mcRefreshPortGroupPromptLang === 'function') mcRefreshPortGroupPromptLang();
@@ -46775,6 +46801,18 @@ function onM4TunTrChange() {
 function m4ResetPairPing() {
   const box = $('m4-pp-res');
   if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+  const twin = $('m4-nt-twin');
+  if (twin && twin.classList.contains('has-side')) {
+    const fa = (typeof lang !== 'undefined' && lang === 'fa');
+    const irId = parseInt(($('m4-nt-iran') && $('m4-nt-iran').value) || '0', 10);
+    const frId = parseInt(($('m4-nt-for') && $('m4-nt-for').value) || '0', 10);
+    const irSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(s => +s.id === +irId);
+    const frSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(s => +s.id === +frId);
+    if ($('m4-nt-rt-route')) $('m4-nt-rt-route').textContent = `${irSrv ? irSrv.name : ('#' + irId)} ⇄ ${frSrv ? frSrv.name : ('#' + frId)}`;
+    if ($('m4-nt-rt-body')) {
+      $('m4-nt-rt-body').innerHTML = `<div class="rt-verdict is-limited"><div><div class="rt-verdict-h">${fa ? 'سرورها تغییر کردند' : 'Server pair changed'}</div><div class="rt-verdict-sub">${fa ? 'برای دریافت نتیجه مسیر جدید روی تست مجدد کلیک کنید.' : 'Click Re-Test to probe the newly selected route.'}</div></div><button type="button" class="btn btn-sky btn-sm" style="border-radius:999px;" onclick="runM4PairPing()">${fa ? 'تست مسیر جدید' : 'Test New Route'}</button></div>`;
+    }
+  }
 }
 
 let _m4PtTimer = null;
@@ -46960,6 +46998,7 @@ async function openM4NewTunModal() {
   if (typeof clearVipPool === 'function') clearVipPool('m4', true);
   setM4TunMode('quick');
   m4ResetPairPing();
+  mcCloseRouteTestSide('new');
   m4ResetProtoTest();
   if ($('m4-nt-port-warn')) { $('m4-nt-port-warn').style.display = 'none'; $('m4-nt-port-warn').innerHTML = ''; }
 
@@ -47144,6 +47183,7 @@ async function mcMaybeSavePortGroup(ctx) {
 let _m4DpTimer = null;
 function closeM4NewTunModal() {
   if (_m4DpTimer) { clearInterval(_m4DpTimer); _m4DpTimer = null; }
+  mcCloseRouteTestSide('new');
   $('m4-new-tun-modal').classList.remove('active');
 }
 
@@ -47165,19 +47205,32 @@ function mcApplyRouteRec(ctx, idx) {
   if (!rec) return;
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   if (ctx === 'new') {
-    if ($('m4-nt-eng')) { $('m4-nt-eng').value = rec.ui_engine; onM4TunEngChange(); }
+    if ($('m4-nt-eng')) { $('m4-nt-eng').value = rec.ui_engine; onM4TunEngChange(true); }
     if ($('m4-nt-tr')) { $('m4-nt-tr').value = rec.transport; onM4TunTrChange(); }
-    if ($('m4-nt-ipm') && rec.ip_mode) $('m4-nt-ipm').value = rec.ip_mode;
+    if ($('m4-nt-ipm') && rec.ip_mode && Array.from($('m4-nt-ipm').options).some(o => o.value === rec.ip_mode)) {
+      $('m4-nt-ipm').value = rec.ip_mode;
+    }
     if ($('m4-nt-fp') && rec.tls_fingerprint) $('m4-nt-fp').value = rec.tls_fingerprint;
     if ($('m4-nt-tlsfrag')) $('m4-nt-tlsfrag').checked = !!rec.tls_fragment;
   } else {
     if ($('te-engine')) { $('te-engine').value = rec.ui_engine; onEditTunnelEngineChange(rec.transport, rec.ip_mode); }
     if ($('te-trans')) { $('te-trans').value = rec.transport; updateEditProtoWarn(); }
-    if ($('te-ipmode') && rec.ip_mode) $('te-ipmode').value = rec.ip_mode;
+    if ($('te-ipmode') && rec.ip_mode && Array.from($('te-ipmode').options).some(o => o.value === rec.ip_mode)) {
+      $('te-ipmode').value = rec.ip_mode;
+    }
     if ($('te-fp') && rec.tls_fingerprint) $('te-fp').value = rec.tls_fingerprint;
     if ($('te-tlsfrag')) $('te-tlsfrag').checked = !!rec.tls_fragment;
   }
-  toast((fa ? 'پیشنهاد اعمال شد: ' : 'Applied recommendation: ') + rec.label);
+  const body = $(ctx === 'new' ? 'm4-nt-rt-body' : 'te-rt-body');
+  if (body) {
+    body.querySelectorAll('.rt-rec').forEach((el, i) => el.classList.toggle('is-applied', i === idx));
+  }
+  toast((fa ? 'پیشنهاد روی فرم اعمال شد: ' : 'Applied to form: ') + rec.label);
+}
+
+function mcCloseRouteTestSide(ctx) {
+  const twin = $(ctx === 'new' ? 'm4-nt-twin' : 'te-twin');
+  if (twin) twin.classList.remove('has-side');
 }
 
 async function runTePairPingAndTest() {
@@ -47197,107 +47250,47 @@ async function runTePairPingAndTest() {
 
 async function mcRunRoutePingAndTest(ctx, irId, frId, btn, box) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  if (btn) { btn.disabled = true; btn.textContent = fa ? 'در حال بررسی...' : 'Testing...'; }
+  const isNew = (ctx === 'new');
+  const twin = $(isNew ? 'm4-nt-twin' : 'te-twin');
+  const sideBody = $(isNew ? 'm4-nt-rt-body' : 'te-rt-body');
+  const sideRoute = $(isNew ? 'm4-nt-rt-route' : 'te-rt-route');
+  const reBtn = $(isNew ? 'm4-nt-rt-rebtn' : 'te-rt-rebtn');
+  const irSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(s => +s.id === +irId);
+  const frSrv = (typeof SERVERS !== 'undefined' ? SERVERS : []).find(s => +s.id === +frId);
+  const routeTxt = `${irSrv ? irSrv.name : ('#' + irId)} ⇄ ${frSrv ? frSrv.name : ('#' + frId)}`;
+
+  if (twin) twin.classList.add('has-side');
+  if (sideRoute) sideRoute.textContent = routeTxt;
+  if (btn) { btn.disabled = true; btn.textContent = fa ? 'در حال تست...' : 'Testing...'; }
+  if (reBtn) reBtn.disabled = true;
   if (box) {
     box.style.display = 'flex';
-    box.innerHTML = `<span class="m4-pp-chip muted">${fa ? 'در حال تست مسیر (حدود ۵ ثانیه)...' : 'Testing route (~5s)...'}</span>`;
+    box.innerHTML = `<span class="m4-pp-chip muted">${fa ? 'در حال تست کامل مسیر (≈۵ ثانیه)...' : 'Running full route & DPI test (~5s)...'}</span>`;
   }
-  try {
-    const r = await api('api/tunnels/route-profile', 'POST', { iran_server_id: irId, foreign_server_id: frId }, 25000);
-    if (!r || !r.ok) {
-      box.innerHTML = `<span class="m4-pp-chip err">${esc((r && r.error) || 'Route test failed')}</span>`;
-      return;
-    }
-    window._mcLastRouteRecs[ctx] = r.recommendations || [];
-    const v = r.verdict || {};
-    const cls = v.status === 'good' ? 'ok' : (v.status === 'blocked' ? 'err' : 'muted');
-    const hl = fa ? (v.headline_fa || r.diagnosis_fa || '') : (v.headline_en || r.diagnosis_en || '');
-    const topRec = (r.recommendations || [])[0];
-    const applyBtn = topRec ? `<button type="button" class="btn btn-ok btn-sm" style="border-radius:999px;padding:3px 10px;font-size:.71rem;" onclick="mcApplyRouteRec('${ctx}',0)">${fa ? 'اعمال: ' : 'Use: '}${esc(topRec.label.split(' (')[0])}</button>` : '';
-    box.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%;"><span class="m4-pp-chip ${cls}">${esc(hl)}</span>${applyBtn}</div>`;
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = fa ? 'بررسی سریع' : 'Quick Check'; }
-  }
-}
-
-function openRouteTestTabFromModal(ctx) {
-  const irId = ctx === 'new' ? ($('m4-nt-iran') ? $('m4-nt-iran').value : '') : ($('te-change-ep') && $('te-change-ep').checked && $('te-iran-srv') ? $('te-iran-srv').value : (_teOrigMeta ? String(_teOrigMeta.iran_server_id) : ''));
-  const frId = ctx === 'new' ? ($('m4-nt-for') ? $('m4-nt-for').value : '') : ($('te-change-ep') && $('te-change-ep').checked && $('te-for-srv') ? $('te-for-srv').value : (_teOrigMeta ? String(_teOrigMeta.foreign_server_id) : ''));
-  if (ctx === 'new' && typeof closeM4NewTunModal === 'function') closeM4NewTunModal();
-  if (ctx === 'edit') closeModal('tun-edit-modal');
-  switchTab('routetest');
-  if (irId && $('rt-iran')) $('rt-iran').value = String(irId);
-  if (frId && $('rt-for')) $('rt-for').value = String(frId);
-  if (irId && frId && irId !== frId) runDedicatedRouteTest();
-}
-
-function initRouteTestTab() {
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  if ($('rt-lbl-ir')) $('rt-lbl-ir').innerHTML = (typeof flagSVG === 'function' ? flagSVG('IR') : '') + ' ' + (fa ? 'سرور ایران' : 'Iran Server');
-  if ($('rt-lbl-fr')) $('rt-lbl-fr').innerHTML = (typeof M4_GLOBE_SVG !== 'undefined' ? M4_GLOBE_SVG : '') + ' ' + (fa ? 'سرور خارج' : 'Foreign Server');
-  if ($('rt-run-btn')) $('rt-run-btn').textContent = fa ? 'شروع تست اتصال (≈۵ ثانیه)' : 'Run Test (≈5s)';
-  if ($('rt-empty-h')) $('rt-empty-h').textContent = fa ? 'تست سریع اتصال و DPI' : 'Fast Route & DPI Test';
-  if ($('rt-empty-p')) $('rt-empty-p').textContent = fa ? 'یک سرور ایران و یک سرور خارج انتخاب کنید تا در چند ثانیه TCP، TCP معکوس، UDP، GRE واقعی (پروتکل ۴۷) و TLS بررسی شده و بهترین تانل پیشنهاد شود.' : 'Select an Iran and Foreign server above to test TCP, Reverse TCP, UDP, real GRE (proto 47), TLS/SNI & IPv4/IPv6 ping in a few seconds.';
-  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })) : [];
-  const irs = srvs.filter(s => s.role === 'iran');
-  const frs = srvs.filter(s => s.role !== 'iran');
-  const opt = s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`;
-  const irSel = $('rt-iran'), frSel = $('rt-for');
-  if (irSel) {
-    const prev = irSel.value;
-    irSel.innerHTML = (irs.length ? irs : srvs).map(opt).join('') || '<option value="0">—</option>';
-    if (prev && Array.from(irSel.options).some(o => o.value === prev)) irSel.value = prev;
-  }
-  if (frSel) {
-    const prev = frSel.value;
-    frSel.innerHTML = (frs.length ? frs : srvs).map(opt).join('') || '<option value="0">—</option>';
-    if (prev && Array.from(frSel.options).some(o => o.value === prev)) frSel.value = prev;
-  }
-}
-
-async function mcApplyRouteRecToNew(idx) {
-  const ctxData = window._mcLastRouteRecs.tabMeta || {};
-  const rec = (window._mcLastRouteRecs.tab || [])[idx];
-  if (!rec) return;
-  await openM4NewTunModal();
-  if (ctxData.irId && $('m4-nt-iran')) $('m4-nt-iran').value = String(ctxData.irId);
-  if (ctxData.frId && $('m4-nt-for')) $('m4-nt-for').value = String(ctxData.frId);
-  if ($('m4-nt-eng')) { $('m4-nt-eng').value = rec.ui_engine; onM4TunEngChange(true); }
-  if ($('m4-nt-tr')) { $('m4-nt-tr').value = rec.transport; onM4TunTrChange(); }
-  if ($('m4-nt-ipm') && rec.ip_mode) $('m4-nt-ipm').value = rec.ip_mode;
-  if ($('m4-nt-fp') && rec.tls_fingerprint) $('m4-nt-fp').value = rec.tls_fingerprint;
-  if ($('m4-nt-tlsfrag')) $('m4-nt-tlsfrag').checked = !!rec.tls_fragment;
-  if ($('m4-nt-name')) $('m4-nt-name').value = rec.label.split(' (')[0].replace(/[^A-Za-z0-9\-_]/g, '-');
-}
-
-async function runDedicatedRouteTest() {
-  const fa = (typeof lang !== 'undefined' && lang === 'fa');
-  const irId = parseInt(($('rt-iran') && $('rt-iran').value) || '0', 10);
-  const frId = parseInt(($('rt-for') && $('rt-for').value) || '0', 10);
-  if (!irId || !frId || irId === frId) {
-    toast(fa ? 'دو سرور متفاوت انتخاب کنید' : 'Select two distinct servers', true);
-    return;
-  }
-  const btn = $('rt-run-btn'), empty = $('rt-empty'), out = $('rt-out');
-  if (btn) { btn.disabled = true; btn.textContent = fa ? 'در حال تست...' : 'Testing...'; }
-  if (empty) empty.style.display = 'none';
-  if (out) {
-    out.style.display = 'flex';
-    out.innerHTML = `<div class="card" style="padding:24px;text-align:center;color:var(--muted);">${fa ? 'در حال اجرای تست دوطرفه TCP / UDP / GRE / TLS...' : 'Running bidirectional TCP / UDP / GRE / TLS probes...'}</div>`;
+  if (sideBody) {
+    sideBody.innerHTML = `<div class="rt-verdict"><div style="width:100%;"><div class="rt-verdict-h">${fa ? 'در حال تست زنده مسیر...' : 'Probing live route...'}</div><div class="rt-verdict-sub mono" style="margin-top:4px;">TCP · Reverse TCP · UDP · GRE (47) · 6to4/SIT (41) · IPIP (4) · IPv6 TCP · TLS/SNI · NAT/MTU · Kernel</div></div></div>`;
   }
   try {
     const r = await api('api/tunnels/route-profile', 'POST', { iran_server_id: irId, foreign_server_id: frId }, 28000);
     if (!r || !r.ok) {
-      out.innerHTML = `<div class="rt-verdict is-blocked"><div><div class="rt-verdict-h">${fa ? 'تست اتصال ناموفق بود' : 'Connection test failed'}</div><div class="rt-verdict-sub">${esc((r && r.error) || 'Request failed')}</div></div></div>`;
+      const errMsg = (r && r.error) || (fa ? 'تست اتصال ناموفق بود' : 'Route test failed');
+      if (box) box.innerHTML = `<span class="m4-pp-chip err">${esc(errMsg)}</span>`;
+      if (sideBody) sideBody.innerHTML = `<div class="rt-verdict is-blocked"><div><div class="rt-verdict-h">${fa ? 'تست اتصال ناموفق بود' : 'Connection test failed'}</div><div class="rt-verdict-sub">${esc(errMsg)}</div></div></div>`;
       return;
     }
-    window._mcLastRouteRecs.tab = r.recommendations || [];
-    window._mcLastRouteRecs.tabMeta = { irId, frId };
+    window._mcLastRouteRecs[ctx] = r.recommendations || [];
     const v = r.verdict || {};
     const vCls = v.status === 'good' ? 'is-good' : (v.status === 'blocked' ? 'is-blocked' : 'is-limited');
+    const chipCls = v.status === 'good' ? 'ok' : (v.status === 'blocked' ? 'err' : 'muted');
     const hl = fa ? (v.headline_fa || r.diagnosis_fa || '') : (v.headline_en || r.diagnosis_en || '');
     const sub = fa ? (v.best_action_fa || '') : (v.best_action_en || '');
     const topRec = (r.recommendations || [])[0];
+
+    if (box) {
+      const applyBtn = topRec ? `<button type="button" class="btn btn-ok btn-sm" style="border-radius:999px;padding:3px 10px;font-size:.71rem;" onclick="mcApplyRouteRec('${ctx}',0)">${fa ? 'اعمال: ' : 'Use: '}${esc(topRec.label.split(' (')[0])}</button>` : '';
+      box.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%;"><span class="m4-pp-chip ${chipCls}">${esc(hl)}</span>${applyBtn}</div>`;
+    }
+
     const pingChip = (lbl, st) => {
       if (st && st.ok) return `<span class="m4-pp-chip ok mono">${lbl}: ${st.ms}ms${st.loss_pct > 0 ? ' (' + st.loss_pct + '%)' : ''}</span>`;
       if (st && st.icmp_blocked) return `<span class="m4-pp-chip muted mono">${lbl}: ${fa ? 'ICMP بسته' : 'ICMP blocked'}</span>`;
@@ -47311,34 +47304,37 @@ async function runDedicatedRouteTest() {
 
     const tiles = (r.route_checks || []).map(ck => {
       const dotCls = ck.status === 'ok' ? 'ok' : (ck.status === 'fail' ? 'fail' : 'warn');
-      return `<div class="rt-tile"><div class="rt-tile-top"><span class="rt-tile-lbl">${esc(fa ? ck.label_fa : ck.label_en)}</span><span class="rt-dot ${dotCls}"></span></div><div class="rt-tile-val mono">${esc(ck.detail || '—')}</div></div>`;
+      return `<div class="rt-tile"><div class="rt-tile-top"><span class="rt-tile-lbl">${esc(fa ? ck.label_fa : ck.label_en)}</span><span class="rt-dot ${dotCls}"></span></div><div class="rt-tile-val mono" title="${esc(ck.detail || '')}">${esc(ck.detail || '—')}</div></div>`;
     }).join('');
 
     const recs = (r.recommendations || []).map((rec, i) => `
       <div class="rt-rec ${i === 0 ? 'is-top' : ''}">
-        <div>
+        <div style="min-width:0;">
           <div class="rt-rec-title">${i === 0 ? '★ ' : ''}${esc(rec.label)}</div>
           <div class="rt-rec-sub">${esc(fa ? rec.reason_fa : rec.reason_en)}</div>
         </div>
         <div class="rt-rec-foot">
           <span class="badge ${i === 0 ? 'b-ok' : 'b-foreign'} mono">${rec.score}/100</span>
-          <button type="button" class="btn ${i === 0 ? 'btn-ok' : 'btn-sky'} btn-sm" style="border-radius:999px;" onclick="mcApplyRouteRecToNew(${i})">${fa ? 'ساخت این تانل' : 'Use This'}</button>
+          <button type="button" class="btn ${i === 0 ? 'btn-ok' : 'btn-sky'} btn-sm" style="border-radius:999px; padding:4px 11px; font-size:.72rem;" onclick="mcApplyRouteRec('${ctx}',${i})">${fa ? 'اعمال' : 'Use This'}</button>
         </div>
       </div>`).join('');
 
-    out.innerHTML = `
-      <div class="rt-verdict ${vCls}">
-        <div>
-          <div class="rt-verdict-h">${esc(hl)}</div>
-          <div class="rt-verdict-sub">${esc(sub)}</div>
+    if (sideBody) {
+      sideBody.innerHTML = `
+        <div class="rt-verdict ${vCls}">
+          <div style="min-width:0; flex:1;">
+            <div class="rt-verdict-h">${esc(hl)}</div>
+            <div class="rt-verdict-sub">${esc(sub)}</div>
+          </div>
+          ${topRec ? `<button type="button" class="btn btn-ok btn-sm" style="border-radius:999px; flex-shrink:0;" onclick="mcApplyRouteRec('${ctx}',0)">${fa ? 'اعمال بهترین' : 'Apply Best'}</button>` : ''}
         </div>
-        ${topRec ? `<button type="button" class="btn btn-ok" style="border-radius:999px;" onclick="mcApplyRouteRecToNew(0)">${fa ? 'ساخت تانل پیشنهادی' : 'Build Recommended'}</button>` : ''}
-      </div>
-      <div class="rt-grid">${tiles}</div>
-      <div class="rt-pings">${pings}</div>
-      <div class="rt-recs">${recs}</div>`;
+        <div class="rt-pings">${pings}</div>
+        <div class="rt-grid">${tiles}</div>
+        <div class="rt-recs">${recs}</div>`;
+    }
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = fa ? 'شروع تست اتصال (≈۵ ثانیه)' : 'Run Test (≈5s)'; }
+    if (btn) { btn.disabled = false; btn.textContent = fa ? 'تست اتصال' : 'Test Route'; }
+    if (reBtn) reBtn.disabled = false;
   }
 }
 
