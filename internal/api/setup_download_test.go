@@ -95,3 +95,44 @@ func TestStallCheckReader(t *testing.T) {
 		t.Fatal("expected stall error, got nil")
 	}
 }
+
+func TestBinVersionsDifferAndEvaluate(t *testing.T) {
+	cases := []struct {
+		cur  string
+		lat  string
+		want bool
+	}{
+		{"0.18.2", "v0.18.3", true},
+		{"v0.18.3", "v0.18.3", false},
+		{"v1.0.0-alpha.22", "v3.12.9", true},
+		{"v1.0.0-alpha.19", "v1.0.0-alpha.22", true},
+		{"v1.0.0-alpha.22", "v1.0.0-alpha.22", false},
+		{"v1.0.0-alpha.22", "v1.0.0", true},
+		{"v1.0.0", "v1.0.0-alpha.22", false},
+		{"0.5.0", "v0.5.0+main-a292f7e", false},
+		{"v3.12.9", "v3.12.9", false},
+		{"", "v3.12.9", false},
+	}
+	for _, tc := range cases {
+		if got := binVersionsDiffer(tc.cur, tc.lat); got != tc.want {
+			t.Fatalf("binVersionsDiffer(%q, %q) = %v, want %v", tc.cur, tc.lat, got, tc.want)
+		}
+	}
+
+	installed := map[string]bool{
+		"mpulse": true, "backpack": true, "eztunnel": true, "wattun": true,
+		"backhaul": true, "xray": true, "rathole": true, "paqet": true,
+	}
+	versions := map[string]string{
+		"mpulse": "v2.0.2", "backpack": "v2.2.0", "eztunnel": "0.18.2", "wattun": "5.0.2",
+		"backhaul": "v1.3.5", "xray": "26.12.31", "rathole": "0.5.0", "paqet": "v1.0.0-alpha.22",
+	}
+	latest := map[string]string{
+		"mpulse": "2.0.2", "backpack": "v2.2.0", "eztunnel": "v0.18.3", "wattun": "v5.0.2",
+		"backhaul": "v1.3.5", "xray": "v26.12.31", "rathole": "v0.5.0+main-a292f7e", "paqet": "v3.12.9",
+	}
+	needs, outdated, missing := evaluateBinInfo(installed, versions, latest)
+	if !needs || len(missing) != 0 || len(outdated) != 2 {
+		t.Fatalf("evaluateBinInfo = needs:%v outdated:%v missing:%v", needs, outdated, missing)
+	}
+}

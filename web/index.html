@@ -20757,6 +20757,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
             </div>
           </div>
           <button type="button" class="btn btn-warn" id="btn-open-msmart" onclick="openMSmartModal()"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> MSmart Benchmark</button>
+          <button type="button" class="btn btn-ghost" id="btn-open-routetest" onclick="switchTab('routetest')"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span> <span id="btn-open-routetest-lbl">Conn Test</span></button>
           <button type="button" class="btn btn-ghost" id="btn-tun-rebuild-all" onclick="openRebuildAllTunnelsModal()" title="Sequential rebuild all active tunnels + rotate control ports">↻ Rebuild All</button>
           <button type="button" class="btn btn-ghost" onclick="loadTunnels()">↻ Refresh</button>
           <div class="mc-pop-wrap">
@@ -24157,7 +24158,15 @@ function loadNavTabsConfig() {
   }
   ALL_TABS_CATALOG.forEach(item => {
     if (!seen.has(item.id)) {
-      list.push({ id: item.id, visible: item.locked ? true : !!item.def });
+      const entry = { id: item.id, visible: item.locked ? true : !!item.def };
+      if (item.id === 'routetest') {
+        const tIdx = list.findIndex(x => x.id === 'tunnels');
+        if (tIdx >= 0) {
+          list.splice(tIdx + 1, 0, entry);
+          return;
+        }
+      }
+      list.push(entry);
     }
   });
   return list;
@@ -26883,6 +26892,7 @@ function renderServerCard(s) {
           ${typeof renderSrvReinstalledBtn === 'function' ? renderSrvReinstalledBtn(s, false) : ''}
           ${renderM4BinUpdBtn(id, false)}
           ${renderM4FreshBtn(id)}
+          ${renderM4CleanTunnelsBtn(id)}
           ${renderM4CleanUninstallBtn(id)}
           <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-warn" aria-label="${lang === 'fa' ? 'ریبوت' : 'Reboot'}" onclick="event.stopPropagation(); runInlineSrvTweak(${id}, 'reboot', lang === 'fa' ? 'این سرور همین الان ریبوت شود؟' : 'Reboot this server now?')">${srvVBtnInner('reboot', lang === 'fa' ? 'ریبوت' : 'Reboot')}</button></span>
           <span class="srv-vbtn-slot"><button type="button" class="srv-vbtn v-sky" aria-label="${lang === 'fa' ? 'ویرایش' : 'Edit'}" onclick="event.stopPropagation(); openM4EditSrvModal(${id})">${srvVBtnInner('edit', lang === 'fa' ? 'ویرایش' : 'Edit')}</button></span>
@@ -33683,15 +33693,17 @@ function renderSSHProfiles() {
 
 function renderPortProfiles() {
   const box = $('port-profiles-list');
-  if (!box) return;
-  box.innerHTML = PORT_PROFILES.length ? PORT_PROFILES.map(p => `
-    <div class="kv" style="margin:0; flex-wrap:wrap;">
-      <div>
-        <strong>${esc(p.name)}</strong>
-        <div class="flexw" style="margin-top:5px;">${p.ports.split(',').map(x => x.trim()).filter(Boolean).map(pt => `<span class="badge b-ok mono" style="cursor:pointer;" data-pt="${esc(pt)}" onclick="copyText(this.dataset.pt,'Port')">${esc(pt)}</span>`).join('')}</div>
-      </div>
-      <div class="flexw" style="gap:6px;"><button class="btn btn-ghost btn-sm" onclick="editPortProfile(${p.id})">Edit</button><button class="btn btn-danger btn-sm" onclick="delPortProfile(${p.id})">Delete</button></div>
-    </div>`).join('') : '<div class="hint" style="margin:0;">No port profiles saved yet.</div>';
+  if (box) {
+    box.innerHTML = PORT_PROFILES.length ? PORT_PROFILES.map(p => `
+      <div class="kv" style="margin:0; flex-wrap:wrap;">
+        <div>
+          <strong>${esc(p.name)}</strong>
+          <div class="flexw" style="margin-top:5px;">${p.ports.split(',').map(x => x.trim()).filter(Boolean).map(pt => `<span class="badge b-ok mono" style="cursor:pointer;" data-pt="${esc(pt)}" onclick="copyText(this.dataset.pt,'Port')">${esc(pt)}</span>`).join('')}</div>
+        </div>
+        <div class="flexw" style="gap:6px;"><button class="btn btn-ghost btn-sm" onclick="editPortProfile(${p.id})">Edit</button><button class="btn btn-danger btn-sm" onclick="delPortProfile(${p.id})">Delete</button></div>
+      </div>`).join('') : '<div class="hint" style="margin:0;">No port profiles saved yet.</div>';
+  }
+  if (typeof mcRenderAllPortProfilePills === 'function') mcRenderAllPortProfilePills();
 }
 
 let editSSHProfId = 0, editPortProfId = 0;
@@ -36140,6 +36152,8 @@ function openEditTunnelModal(id) {
   $('te-tport').value = t.tunnel_port || '';
   $('te-tok').value = t.token || '';
   $('te-ports').value = formatPortsClean(t.ports || '');
+  if (typeof mcRenderAllPortProfilePills === 'function') mcRenderAllPortProfilePills();
+  if (typeof mcSyncPortGroupPrompt === 'function') mcSyncPortGroupPrompt('te', true);
 
   const rawEng = String(t.engine || 'backhaul').toLowerCase();
   const normEng = (rawEng === 'ip6gre') ? 'gre' : rawEng;
@@ -36325,6 +36339,7 @@ async function confirmEditedTunnel() {
 }
 
 async function saveEditedTunnel(forceSkipPretest) {
+  if (typeof mcMaybeSavePortGroup === 'function' && !(await mcMaybeSavePortGroup('te'))) return;
   const id = $('te-id').value;
   const commit_confirmed = !!($('te-commit-conf') && $('te-commit-conf').checked);
   const selUiEng = ($('te-engine') && $('te-engine').value) || (_teOrigMeta ? _teOrigMeta.engine : 'backhaul');
@@ -41016,7 +41031,7 @@ window.addEventListener('message', (ev) => {
       <div class="field"><label>Tunnel Port</label><input id="te-tport" type="number" oninput="teSchedulePortConflictCheck()"></div>
       <div class="field"><label>Token</label><input id="te-tok" class="mono"></div>
     </div>
-    <div class="field"><div style="display:flex; justify-content:space-between; align-items:center;"><label style="margin:0;">Forwarded Ports (comma-separated)</label><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.66rem;" onclick="openPanelSyncModal('te-ports')"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Sync 3x-ui / Marzban</button></div><input id="te-ports" class="mono" placeholder="443,8443,2053" style="margin-top:5px;" oninput="teSchedulePortConflictCheck()"><div class="m4-pp-res" id="te-port-warn" style="display:none; margin-top:7px;"></div></div>
+    <div class="field"><div style="display:flex; justify-content:space-between; align-items:center;"><label style="margin:0;">Forwarded Ports (comma-separated)</label><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.66rem;" onclick="openPanelSyncModal('te-ports')"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Sync 3x-ui / Marzban</button></div><input id="te-ports" class="mono" placeholder="443,8443,2053" style="margin-top:5px;" oninput="teSchedulePortConflictCheck(); if(typeof mcSyncPortGroupPrompt==='function') mcSyncPortGroupPrompt('te')"><div class="m4-pp-res" id="te-port-warn" style="display:none; margin-top:7px;"></div><div class="flexw" id="te-pprofs" style="gap:6px; margin-top:7px;"></div><div id="mc-pg-te-box" style="display:none; margin-top:8px; padding:8px 11px; border-radius:12px; background:var(--row); border:1px dashed var(--border);"></div></div>
     <div id="te-vip-wrap" style="display:none; margin-top:8px;">
       <div class="field" style="margin-bottom:8px;">
         <label>Port Distribution / Load-Balance</label>
@@ -45671,8 +45686,9 @@ async function suRunFullCloneRestore() {
 
       <div class="field">
         <label id="m4-st-lbl-ports">Forward Ports (comma separated)</label>
-        <input id="m4-st-ports" type="text" class="mono m4-bubble-inp" placeholder="443, 8443, 2053">
+        <input id="m4-st-ports" type="text" class="mono m4-bubble-inp" placeholder="443, 8443, 2053" oninput="if(typeof mcSyncPortGroupPrompt==='function') mcSyncPortGroupPrompt('st')">
         <div class="flexw" id="m4-st-pprofs" style="gap:6px; margin-top:7px;"></div>
+        <div id="mc-pg-st-box" style="display:none; margin-top:8px; padding:8px 11px; border-radius:12px; background:var(--row); border:1px dashed var(--border);"></div>
       </div>
 
       <div class="field" style="margin-bottom:10px;">
@@ -45923,11 +45939,8 @@ function populateM4SmartSelects() {
   const opt = s => `<option value="${s.id}">${esc(s.name)} (${esc(s.host)})</option>`;
   if ($('m4-st-iran')) $('m4-st-iran').innerHTML = (irs.length ? irs : srvs).map(opt).join('') || '<option value="0">—</option>';
   if ($('m4-st-for')) $('m4-st-for').innerHTML = (frs.length ? frs : srvs).map(opt).join('') || '<option value="0">—</option>';
-  const ppBox = $('m4-st-pprofs');
-  if (ppBox) {
-    const pps = (typeof PORT_PROFILES !== 'undefined' && Array.isArray(PORT_PROFILES)) ? PORT_PROFILES : [];
-    ppBox.innerHTML = pps.map(p => `<button type="button" class="btn btn-ghost btn-sm" style="border-radius:999px; font-size:.71rem; padding:3px 10px;" data-ports="${esc(p.ports)}" onclick="$('m4-st-ports').value=this.dataset.ports"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg></span> ${esc(p.name)}</button>`).join('');
-  }
+  if (typeof mcRenderAllPortProfilePills === 'function') mcRenderAllPortProfilePills();
+  if (typeof mcSyncPortGroupPrompt === 'function') mcSyncPortGroupPrompt('st', true);
 }
 
 async function openM4SmartModal() {
@@ -45980,6 +45993,7 @@ async function startM4SmartTunnel() {
     toast(fa ? 'پورت‌های فوروارد را وارد کنید (مثلاً 443, 8443)' : 'Enter forward ports (e.g. 443, 8443)', true);
     return;
   }
+  if (typeof mcMaybeSavePortGroup === 'function' && !(await mcMaybeSavePortGroup('st'))) return;
 
   const btn = $('m4-st-start'); if (btn) btn.disabled = true;
   try {
@@ -46287,9 +46301,10 @@ function renderM4SmartState(j) {
 
     <div class="field">
       <label id="m4-nt-lbl-ports">Forward Ports</label>
-      <input id="m4-nt-ports" type="text" class="mono m4-bubble-inp" placeholder="443, 8443, 2053" oninput="m4SchedulePortConflictCheck()">
+      <input id="m4-nt-ports" type="text" class="mono m4-bubble-inp" placeholder="443, 8443, 2053" oninput="m4SchedulePortConflictCheck(); mcSyncPortGroupPrompt('nt')">
       <div class="m4-pp-res" id="m4-nt-port-warn" style="display:none; margin-top:7px;"></div>
       <div class="flexw" id="m4-nt-pprofs" style="gap:6px; margin-top:7px;"></div>
+      <div id="mc-pg-nt-box" style="display:none; margin-top:8px; padding:8px 11px; border-radius:12px; background:var(--row); border:1px dashed var(--border);"></div>
     </div>
 
     <!-- Collapsible Pro / Advanced Options -->
@@ -46609,8 +46624,10 @@ function applyM4TunModalLang() {
   setT('m4-nt-pro-hdr', 'Advanced / Pro Options', 'تنظیمات پیشرفته (Pro)');
   setT('m4-nt-cancel', 'Cancel', 'انصراف');
   setT('m4-nt-deploy', 'Deploy Tunnel', 'راه‌اندازی تانل');
+  setT('btn-open-routetest-lbl', 'Conn Test', 'تست اتصال');
   setT('m4-st-lbl-autosw', 'Auto-Switch Transport on Outage (with Telegram Alert)', 'سوییچ خودکار ترنسپورت هنگام قطعی (با گزارش تلگرام)');
   m4UpdateTunTrLabel();
+  if (typeof mcRefreshPortGroupPromptLang === 'function') mcRefreshPortGroupPromptLang();
 }
 
 function m4UpdateTunTrLabel() {
@@ -46903,13 +46920,179 @@ async function openM4NewTunModal() {
   if (typeof loadProfiles === 'function' && (!Array.isArray(PORT_PROFILES) || !PORT_PROFILES.length)) {
     try { await loadProfiles(); } catch (e) {}
   }
-  const ppBox = $('m4-nt-pprofs');
-  if (ppBox) {
-    const pps = (typeof PORT_PROFILES !== 'undefined' && Array.isArray(PORT_PROFILES)) ? PORT_PROFILES : [];
-    ppBox.innerHTML = pps.map(p => `<button type="button" class="btn btn-ghost btn-sm" style="border-radius:999px; font-size:.71rem; padding:3px 10px;" data-ports="${esc(p.ports)}" onclick="$('m4-nt-ports').value=this.dataset.ports"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg></span> ${esc(p.name)}</button>`).join('');
-  }
+  mcRenderAllPortProfilePills();
+  mcSyncPortGroupPrompt('nt', true);
   resetM4DeployUI();
   $('m4-new-tun-modal').classList.add('active');
+}
+
+/* ── Custom Port Group Auto-Save Prompt (New Tunnel / Smart Tunnel / Edit Tunnel) ── */
+const _MC_PG_CTX = {
+  nt: { inp: 'm4-nt-ports', pills: 'm4-nt-pprofs', box: 'mc-pg-nt-box', onPick: () => { if (typeof m4SchedulePortConflictCheck === 'function') m4SchedulePortConflictCheck(); } },
+  st: { inp: 'm4-st-ports', pills: 'm4-st-pprofs', box: 'mc-pg-st-box', onPick: null },
+  te: { inp: 'te-ports',    pills: 'te-pprofs',    box: 'mc-pg-te-box', onPick: () => { if (typeof teSchedulePortConflictCheck === 'function') teSchedulePortConflictCheck(); } }
+};
+
+function mcNormalizePortSet(raw) {
+  const parts = String(raw || '').split(/[\s,;،]+/).map(x => x.trim()).filter(Boolean);
+  const out = [];
+  const seen = new Set();
+  for (const p of parts) {
+    if (/^\d{1,5}$/.test(p)) {
+      const n = parseInt(p, 10);
+      if (n >= 1 && n <= 65535 && !seen.has(String(n))) { seen.add(String(n)); out.push(String(n)); }
+    } else if (/^\d{1,5}-\d{1,5}$/.test(p)) {
+      const [a, b] = p.split('-').map(x => parseInt(x, 10));
+      if (a >= 1 && b >= a && b <= 65535) {
+        const k = a + '-' + b;
+        if (!seen.has(k)) { seen.add(k); out.push(k); }
+      }
+    } else if (/^\d{1,5}=\d{1,5}$/.test(p)) {
+      const [a, b] = p.split('=').map(x => parseInt(x, 10));
+      if (a >= 1 && a <= 65535 && b >= 1 && b <= 65535) {
+        const k = a + '=' + b;
+        if (!seen.has(k)) { seen.add(k); out.push(k); }
+      }
+    }
+  }
+  out.sort((x, y) => parseInt(x, 10) - parseInt(y, 10) || x.localeCompare(y));
+  return out.join(',');
+}
+
+function mcFindMatchingPortProfile(raw) {
+  const norm = mcNormalizePortSet(raw);
+  if (!norm) return null;
+  const pps = (typeof PORT_PROFILES !== 'undefined' && Array.isArray(PORT_PROFILES)) ? PORT_PROFILES : [];
+  return pps.find(p => mcNormalizePortSet(p && p.ports) === norm) || null;
+}
+
+function mcPickPortProfilePill(ctx, ports) {
+  const cfg = _MC_PG_CTX[ctx];
+  if (!cfg || !$(cfg.inp)) return;
+  $(cfg.inp).value = ports;
+  if (typeof cfg.onPick === 'function') cfg.onPick();
+  mcSyncPortGroupPrompt(ctx, true);
+}
+
+function mcRenderAllPortProfilePills() {
+  const pps = (typeof PORT_PROFILES !== 'undefined' && Array.isArray(PORT_PROFILES)) ? PORT_PROFILES : [];
+  const plugSvg = '<span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg></span>';
+  Object.entries(_MC_PG_CTX).forEach(([ctx, cfg]) => {
+    const ppBox = $(cfg.pills);
+    if (!ppBox) return;
+    ppBox.innerHTML = pps.map(p => `<button type="button" class="btn btn-ghost btn-sm" style="border-radius:999px; font-size:.71rem; padding:3px 10px;" data-ports="${esc(p.ports)}" onclick="mcPickPortProfilePill('${ctx}', this.dataset.ports)">${plugSvg} ${esc(p.name)}</button>`).join('');
+  });
+}
+
+function mcEnsurePortGroupBoxDOM(ctx) {
+  const cfg = _MC_PG_CTX[ctx];
+  const box = cfg ? $(cfg.box) : null;
+  if (!box) return null;
+  if (!box.dataset.ready) {
+    box.dataset.ready = '1';
+    box.innerHTML = `
+      <label style="display:flex; align-items:center; gap:8px; margin:0; cursor:pointer; font-size:.77rem; font-weight:700; color:var(--text);">
+        <input type="checkbox" id="mc-pg-${ctx}-chk" style="width:15px; height:15px; accent-color:var(--accent); cursor:pointer; flex-shrink:0;" onchange="mcTogglePortGroupNameRow('${ctx}')">
+        <span id="mc-pg-${ctx}-lbl"></span>
+      </label>
+      <div id="mc-pg-${ctx}-row" style="display:none; margin-top:8px; gap:6px; align-items:center;">
+        <input type="text" id="mc-pg-${ctx}-name" class="m4-bubble-inp" style="flex:1; min-width:0; padding:6px 11px; font-size:.79rem;" onkeydown="if(event.key==='Enter'){event.preventDefault(); mcSavePortGroupNow('${ctx}');}">
+        <button type="button" id="mc-pg-${ctx}-save" class="btn btn-ok btn-sm" style="border-radius:999px; padding:6px 13px; font-size:.74rem; flex-shrink:0;" onclick="mcSavePortGroupNow('${ctx}')"></button>
+      </div>`;
+  }
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const lbl = $(`mc-pg-${ctx}-lbl`), nm = $(`mc-pg-${ctx}-name`), sv = $(`mc-pg-${ctx}-save`);
+  if (lbl) lbl.textContent = fa ? 'می‌خوای با این پورت‌ها یک گروه جدید بسازم؟' : 'Save these ports as a new port group?';
+  if (nm) nm.placeholder = fa ? 'نام گروه پورت (مثلاً Germany 2)...' : 'Port group name (e.g. Germany 2)...';
+  if (sv) sv.textContent = fa ? 'ذخیره گروه' : 'Save Group';
+  return box;
+}
+
+function mcRefreshPortGroupPromptLang() {
+  Object.keys(_MC_PG_CTX).forEach(ctx => {
+    const cfg = _MC_PG_CTX[ctx];
+    if (cfg && $(cfg.box) && $(cfg.box).dataset.ready) mcEnsurePortGroupBoxDOM(ctx);
+  });
+}
+
+function mcTogglePortGroupNameRow(ctx) {
+  const chk = $(`mc-pg-${ctx}-chk`);
+  const row = $(`mc-pg-${ctx}-row`);
+  const nm = $(`mc-pg-${ctx}-name`);
+  if (!row) return;
+  const on = !!(chk && chk.checked);
+  row.style.display = on ? 'flex' : 'none';
+  if (on && nm) setTimeout(() => nm.focus(), 20);
+}
+
+function mcSyncPortGroupPrompt(ctx, resetChecked) {
+  const cfg = _MC_PG_CTX[ctx];
+  if (!cfg) return;
+  const box = mcEnsurePortGroupBoxDOM(ctx);
+  if (!box) return;
+  const raw = ($(cfg.inp) && $(cfg.inp).value) || '';
+  const norm = mcNormalizePortSet(raw);
+  const matched = norm ? mcFindMatchingPortProfile(raw) : null;
+  if (!norm || matched) {
+    box.style.display = 'none';
+    const chk = $(`mc-pg-${ctx}-chk`), row = $(`mc-pg-${ctx}-row`), nm = $(`mc-pg-${ctx}-name`);
+    if (chk) chk.checked = false;
+    if (row) row.style.display = 'none';
+    if (nm) nm.value = '';
+    return;
+  }
+  if (resetChecked) {
+    const chk = $(`mc-pg-${ctx}-chk`), row = $(`mc-pg-${ctx}-row`), nm = $(`mc-pg-${ctx}-name`);
+    if (chk) chk.checked = false;
+    if (row) row.style.display = 'none';
+    if (nm) nm.value = '';
+  }
+  box.style.display = 'block';
+}
+
+async function mcSavePortGroupNow(ctx) {
+  const cfg = _MC_PG_CTX[ctx];
+  if (!cfg) return false;
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const ports = ($(cfg.inp) && $(cfg.inp).value || '').trim();
+  const nmInp = $(`mc-pg-${ctx}-name`);
+  const name = (nmInp && nmInp.value || '').trim();
+  if (!mcNormalizePortSet(ports)) {
+    toast(fa ? 'ابتدا پورت‌های معتبر وارد کنید' : 'Enter valid ports first', true);
+    return false;
+  }
+  if (!name) {
+    toast(fa ? 'نام گروه پورت را وارد کنید' : 'Enter a port group name', true);
+    if (nmInp) nmInp.focus();
+    return false;
+  }
+  const btn = $(`mc-pg-${ctx}-save`);
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api('api/profiles/ports', 'POST', { name, ports });
+    if (!r || !r.ok) {
+      toast((r && r.error) || (fa ? 'خطا در ذخیره گروه پورت' : 'Failed to save port group'), true);
+      return false;
+    }
+    if (typeof loadProfiles === 'function') {
+      await loadProfiles();
+    } else {
+      PORT_PROFILES = (PORT_PROFILES || []).concat([{ id: r.id || Date.now(), name, ports }]);
+      mcRenderAllPortProfilePills();
+    }
+    mcSyncPortGroupPrompt(ctx, true);
+    toast(fa ? `گروه پورت «${name}» ذخیره شد` : `Port group "${name}" saved`);
+    return true;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function mcMaybeSavePortGroup(ctx) {
+  const chk = $(`mc-pg-${ctx}-chk`);
+  const box = _MC_PG_CTX[ctx] ? $(_MC_PG_CTX[ctx].box) : null;
+  if (!chk || !chk.checked || !box || box.style.display === 'none') return true;
+  return await mcSavePortGroupNow(ctx);
 }
 
 let _m4DpTimer = null;
@@ -47358,6 +47541,7 @@ async function deployM4NewTunnel() {
     return;
   }
   if (!ports) { toast(fa ? 'پورت‌های فوروارد را وارد کنید' : 'Enter forward ports', true); return; }
+  if (typeof mcMaybeSavePortGroup === 'function' && !(await mcMaybeSavePortGroup('nt'))) return;
 
   const tPort = parseInt($('m4-nt-tport').value || '0', 10) || (30000 + Math.floor(Math.random() * 15000));
   const payload = {
@@ -48106,8 +48290,9 @@ const SRV_VBTN_SVGS = {
   clone: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
   reinstalled: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>',
   info:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.2"/><line x1="12" y1="11.2" x2="12" y2="16.4"/><circle cx="12" cy="7.6" r="1.05" fill="currentColor" stroke="none"/></svg>',
-  fresh:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 3.2 4 7.4v9.2l7.5 4.2 7.5-4.2V7.4L11.5 3.2Z"/><path d="M11.5 12 4 7.4"/><path d="M11.5 12 19 7.4"/><path d="M11.5 12v8.8"/><path d="M19.5 2.4v3.4M17.8 4.1h3.4" stroke-width="2.15"/></svg>',
-  clean:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M9.5 11l5 5"/><path d="M14.5 11l-5 5"/></svg>',
+  fresh:        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 3.2 4 7.4v9.2l7.5 4.2 7.5-4.2V7.4L11.5 3.2Z"/><path d="M11.5 12 4 7.4"/><path d="M11.5 12 19 7.4"/><path d="M11.5 12v8.8"/><path d="M19.5 2.4v3.4M17.8 4.1h3.4" stroke-width="2.15"/></svg>',
+  cleanTunnels: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 0 1 4 8"/><line x1="2" y1="2" x2="22" y2="22"/></svg>',
+  clean:        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M9.5 11l5 5"/><path d="M14.5 11l-5 5"/></svg>',
   reboot:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v8"/><path d="M6.34 5.64a8 8 0 1 0 11.32 0"/></svg>',
   edit:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>',
   del:     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
@@ -48472,7 +48657,7 @@ async function srvCardTunnelDelete(tid, btn) {
 
 function renderM4BinUpdBtn(id, collapsedMode) {
   const job = (typeof M4_BIN_JOBS !== 'undefined') ? M4_BIN_JOBS[String(id)] : null;
-  const isRun = !!(job && job.running && !job.isClean);
+  const isRun = !!(job && job.running && !job.isClean && !job.isCleanTunnels);
   const hasUpd = m4SrvHasBinUpd(id);
   // In collapsed header row: show ONLY when outdated OR currently updating in background!
   if (collapsedMode && !hasUpd && !isRun) return '';
@@ -48544,12 +48729,7 @@ async function loadM4BinariesStatus(forceRefresh, onlyId) {
       if (r.servers && typeof r.servers === 'object') {
         Object.entries(r.servers).forEach(([k, v]) => {
           if (v && v.checked) {
-            const sid = String(k);
-            const justAt = M4_BIN_JUST_UPDATED[sid] || 0;
-            if (justAt && (Date.now() - justAt) < 120000) {
-              v = { ...v, needs_update: false, outdated: [] };
-            }
-            M4_BIN_STATUS[sid] = v;
+            M4_BIN_STATUS[String(k)] = v;
           }
         });
       }
@@ -48598,6 +48778,77 @@ async function m4FreshInstallSingleServer(id) {
     : `Remove all engines on "${s.name}" and fresh install from 0?\n(Tunnels remain intact and active tunnels will restart after install)`;
   if (!confirm(q)) return;
   await m4RunOneServerBgUpdate(s, null, 'fresh');
+}
+
+function renderM4CleanTunnelsBtn(id) {
+  const job = (typeof M4_BIN_JOBS !== 'undefined') ? M4_BIN_JOBS[String(id)] : null;
+  const isRun = !!(job && job.running);
+  const isTunRun = !!(isRun && job.isCleanTunnels);
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const lbl = fa ? 'پاکسازی تانل‌ها' : 'Clean Tunnels';
+  const tip = fa ? 'پاکسازی تمامی اینترفیس های تانل (فقط تانل‌ها و رول‌ها)' : 'Clean All Tunnel Interfaces (tunnels & rules only)';
+  const inner = isTunRun
+    ? `<span class="m4-bin-upd-track"><span class="m4-bin-upd-fill" style="width:${job.pct}%;"></span></span><span class="mono">${job.pct}%</span>`
+    : srvVBtnInner('cleanTunnels', lbl);
+  return `<span class="srv-vbtn-slot${isTunRun ? ' is-running' : ''}"><button type="button" class="srv-vbtn v-warn${isTunRun ? ' is-running' : ''}" data-m4-cleantun-btn="${id}" title="${esc(tip)}" aria-label="${esc(tip)}" ${isRun ? 'disabled' : ''} onclick="event.stopPropagation(); m4CleanTunnelsServer(${id})">${inner}</button></span>`;
+}
+
+async function m4CleanTunnelsServer(id) {
+  hideM4BinTipNow();
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const s = (SERVERS || []).find(x => +x.id === +id);
+  if (!s) return;
+  const sid = String(id);
+  if (M4_BIN_JOBS[sid] && M4_BIN_JOBS[sid].running) return;
+  const q = fa
+    ? `پاکسازی تمامی اینترفیس‌های تانل روی «${s.name}»:\n• حذف تمام تانل‌ها، اینترفیس‌های تانل (GRE / VXLAN / WG / TUN) و سرویس‌های تانل\n• آزادسازی پورت‌ها و پاک کردن رول‌های فایروال و NAT تانل\n• موتورها و باینری‌ها دست‌نخورده باقی می‌مانند\n\nادامه می‌دهید؟`
+    : `Clean All Tunnel Interfaces on "${s.name}":\n• Remove ALL tunnel interfaces (GRE / VXLAN / WG / TUN) & tunnel services\n• Free occupied ports & clear tunnel firewall/NAT rules\n• Engine binaries & server remain intact\n\nContinue?`;
+  if (!confirm(q)) return;
+
+  M4_BIN_JOBS[sid] = { running: true, isCleanTunnels: true, pct: 24, msg: fa ? 'در حال پاکسازی تانل‌ها...' : 'Cleaning tunnel interfaces...' };
+  if (typeof mcTaskUpsert === 'function') mcTaskUpsert('cleantun_' + sid, { kind: 'clean', title: (fa ? 'پاکسازی تانل‌های ' : 'Clean Tunnels: ') + s.name, sub: M4_BIN_JOBS[sid].msg, pct: 24, state: 'running' });
+  if (typeof renderServers === 'function') renderServers();
+  toast(fa ? `پاکسازی تمامی اینترفیس‌های تانل ${s.name} شروع شد` : `Cleaning all tunnel interfaces on ${s.name}`);
+
+  const tick = setInterval(() => {
+    const j = M4_BIN_JOBS[sid];
+    if (!j || !j.running) { clearInterval(tick); return; }
+    if (j.pct < 84) {
+      j.pct = Math.min(84, j.pct + 8);
+      document.querySelectorAll(`[data-m4-cleantun-btn="${sid}"]`).forEach(btn => {
+        const slot = btn.closest('.srv-vbtn-slot');
+        btn.disabled = true;
+        btn.classList.add('is-running');
+        if (slot) slot.classList.add('is-running');
+        btn.innerHTML = `<span class="m4-bin-upd-track"><span class="m4-bin-upd-fill" style="width:${j.pct}%;"></span></span><span class="mono">${j.pct}%</span>`;
+        if (typeof mcTaskUpsert === 'function') mcTaskUpsert('cleantun_' + sid, { kind: 'clean', title: (fa ? 'پاکسازی تانل‌های ' : 'Clean Tunnels: ') + s.name, sub: j.msg || '', pct: j.pct, state: 'running' });
+      });
+    }
+  }, 850);
+
+  try {
+    const r = await api('api/servers/' + id + '/setup/run', 'POST', {
+      action: 'uninstall_tunnels',
+      remove_tunnels: true,
+      remove_bundles: false,
+      remove_panels: false,
+      remove_agent: false
+    });
+    if (r && r.ok) {
+      toast(fa ? `تمامی اینترفیس‌ها و رول‌های تانل ${s.name} پاکسازی شد` : `All tunnel interfaces & rules cleaned on ${s.name}`);
+      if (typeof loadTunnels === 'function') loadTunnels();
+      await api('api/servers/' + id + '/probe', 'POST').catch(() => {});
+      if (typeof loadServers === 'function') await loadServers();
+      if (typeof loadM4BinariesStatus === 'function') loadM4BinariesStatus(true, id);
+    } else {
+      toast((r && r.error) || (fa ? 'خطا در پاکسازی اینترفیس‌های تانل' : 'Clean tunnels failed'), true);
+    }
+  } finally {
+    clearInterval(tick);
+    delete M4_BIN_JOBS[sid];
+    if (typeof mcTaskUpsert === 'function') mcTaskUpsert('cleantun_' + sid, { kind: 'clean', title: (fa ? 'پاکسازی تانل‌های ' : 'Clean Tunnels: ') + s.name, sub: fa ? 'انجام شد' : 'Completed', pct: 100, state: 'done' });
+    if (typeof renderServers === 'function') renderServers();
+  }
 }
 
 function renderM4CleanUninstallBtn(id) {
@@ -48743,7 +48994,7 @@ function renderM4BinTipContent(id) {
   const lat = M4_BIN_LATEST || {};
   const job = (typeof M4_BIN_JOBS !== 'undefined') ? M4_BIN_JOBS[sid] : null;
   const isRun = !!(job && job.running);
-  const isCleanRun = !!(isRun && job.isClean);
+  const isCleanRun = !!(isRun && (job.isClean || job.isCleanTunnels));
 
   if (!isRun && (!st || !st.checked)) {
     if (typeof loadM4BinariesStatus === 'function' && (!window._mcRetryBinAt || (Date.now() - (window._mcRetryBinAt[sid] || 0) > 15000))) {
@@ -48873,7 +49124,8 @@ function renderM4BinTipContent(id) {
         ? `<button type="button" class="m4-bt-upd-all-btn" onclick="event.stopPropagation(); m4UpdateSingleServerBinaries(${id})"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ${fa ? 'نصب و آپدیت موتورها و پیش‌نیازها' : 'Install / Update Engines & Prerequisites'}</button>`
         : '');
 
-  tip.innerHTML = `<div class="m4-bt-head"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s ? s.name : ('Server #' + id))}</strong>${badge}</div>` +
+  const refBtn = isRun ? '' : `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px; font-size:.7rem; border-radius:999px; line-height:1.2;" title="${fa ? 'بررسی مجدد نسخه‌ها' : 'Re-check versions'}" onclick="event.stopPropagation(); loadM4BinariesStatus(true, ${id})">↻</button>`;
+  tip.innerHTML = `<div class="m4-bt-head"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s ? s.name : ('Server #' + id))}</strong><span style="display:inline-flex;align-items:center;gap:5px;flex-shrink:0;">${refBtn}${badge}</span></div>` +
     liveBanner + rows + footerNote;
 }
 function showM4BinTip(ev, id, anchorEl, toggleIfSame) {
@@ -48899,8 +49151,13 @@ function showM4BinTip(ev, id, anchorEl, toggleIfSame) {
   tip.style.left = Math.round(left) + 'px';
   tip.style.top = Math.round(top) + 'px';
 
-  if (!M4_BIN_STATUS[String(id)] || !M4_BIN_STATUS[String(id)].checked) {
-    loadM4BinariesStatus(false, id);
+  const curSt = M4_BIN_STATUS[String(id)];
+  const nowSec = Math.floor(Date.now() / 1000);
+  const stale = !curSt || !curSt.checked || !curSt.checked_at || (nowSec - curSt.checked_at) > 60 || Object.keys(M4_BIN_LATEST || {}).length < 5;
+  window._mcTipRefreshAt = window._mcTipRefreshAt || {};
+  if (stale && (!window._mcTipRefreshAt[String(id)] || (Date.now() - window._mcTipRefreshAt[String(id)]) > 8000)) {
+    window._mcTipRefreshAt[String(id)] = Date.now();
+    loadM4BinariesStatus(true, id);
   }
 }
 

@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
@@ -402,11 +403,24 @@ func (h *Handler) ensureCachedFileValidated(force bool, relPath string, validate
 	var lastErr error
 	for _, u := range cleanURLs {
 		tmo := 60 * time.Second
+		reqURL := u
 		if isMirrorURL(u, irBase) {
 			tmo = 30 * time.Second
+			sep := "?"
+			if strings.Contains(reqURL, "?") {
+				sep = "&"
+			}
+			reqURL = reqURL + sep + "t=" + strconv.FormatInt(time.Now().Unix(), 10)
 		}
+		req, rerr := http.NewRequest("GET", reqURL, nil)
+		if rerr != nil {
+			lastErr = rerr
+			continue
+		}
+		req.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
+		req.Header.Set("Pragma", "no-cache")
 		client := h.httpClientForURL(tmo, u, irBase)
-		resp, err := client.Get(u)
+		resp, err := client.Do(req)
 		if err != nil {
 			lastErr = err
 			continue
@@ -1152,11 +1166,14 @@ func (h *Handler) handleServerSetupRun(w http.ResponseWriter, r *http.Request) {
 	archBundleFile := bundleFileForArch(srvArch)
 	st := h.store.GetSettings()
 	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
+	tsNow := strconv.FormatInt(time.Now().Unix(), 10)
 	bundleGH := bundleGHForArch(srvArch)
 	bundleIR := ""
 	if irBase != "" {
-		bundleIR = irBase + "/" + archBundleFile
+		bundleIR = irBase + "/" + archBundleFile + "?t=" + tsNow
 	}
+	// Ensure manifest SHA-256 is warm so Master Cache staleness check is accurate
+	_ = h.fetchManifestVersionsCached(false)
 
 	src := strings.ToLower(strings.TrimSpace(req.Source))
 	if src == "" || src == "auto" {
@@ -2049,6 +2066,7 @@ func (h *Handler) handleCacheDelete(w http.ResponseWriter, r *http.Request) {
 
 
 const defaultManifestGH = "https://github.com/htzserv/MControl/releases/download/bundle-latest/bundle-manifest.json"
+const defaultIranMirrorBase = "https://c107328.parspack.net/c107328/MControl"
 const defaultMPulseVerGH = "https://github.com/htzserv/MControl/releases/download/bundle-latest/mpulse-version.txt"
 const defaultMPulseMirrorBase = "https://c107328.parspack.net/c107328/MControl/mpulse"
 
@@ -2170,7 +2188,7 @@ func (h *Handler) fetchLiveMPulseVersion(irBase string) string {
 }
 
 // handleBundleManifest returns the auto-synced upstream versions (Backhaul, Xray, Rathole, Paqet, Realm, jq)
-// published in bundle-manifest.json on GitHub / Iran Mirror.
+// published in bundle-manifest.json on GitHub / Iran Mirror (queried in parallel, taking the freshest values).
 func (h *Handler) handleBundleManifest(w http.ResponseWriter, r *http.Request) {
 	st := h.store.GetSettings()
 	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
@@ -2178,56 +2196,82 @@ func (h *Handler) handleBundleManifest(w http.ResponseWriter, r *http.Request) {
 	if irBase != "" {
 		irManifest = irBase + "/bundle-manifest.json"
 	}
-	urls := dedupeNonEmpty(defaultManifestGH, irManifest)
-	var manifest map[string]any
-	var src string
+	urls := dedupeNonEmpty(defaultManifestGH, irManifest, defaultIranMirrorBase+"/bundle-manifest.json")
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+
+	var (
+		mu       sync.Mutex
+		wg       sync.WaitGroup
+		manifest map[string]any
+		bestUpd  string
+		src      string
+		mergedV  = map[string]string{}
+	)
 	for _, u := range urls {
-		reqURL := u
-		if isMirrorURL(u, irBase) {
-			reqURL = u + "?t=" + strconv.FormatInt(time.Now().Unix(), 10)
-		}
-		reqM, rerr := http.NewRequest("GET", reqURL, nil)
-		if rerr != nil {
-			continue
-		}
-		reqM.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
-		reqM.Header.Set("Pragma", "no-cache")
-		client := h.httpClientForURL(10*time.Second, u, irBase)
-		resp, err := client.Do(reqM)
-		if err != nil {
-			continue
-		}
-		if resp.StatusCode == http.StatusOK {
-			var m map[string]any
-			if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&m); err == nil && m != nil {
-				manifest = m
-				src = u
-				resp.Body.Close()
-				break
+		wg.Add(1)
+		go func(rawURL string) {
+			defer wg.Done()
+			reqURL := rawURL
+			if isMirrorURL(rawURL, irBase) {
+				reqURL = rawURL + "?t=" + ts
 			}
-		}
-		resp.Body.Close()
+			reqM, rerr := http.NewRequest("GET", reqURL, nil)
+			if rerr != nil {
+				return
+			}
+			reqM.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
+			reqM.Header.Set("Pragma", "no-cache")
+			client := h.httpClientForURL(10*time.Second, rawURL, irBase)
+			resp, err := client.Do(reqM)
+			if err != nil {
+				return
+			}
+			var m map[string]any
+			decErr := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&m)
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusOK || decErr != nil || m == nil {
+				return
+			}
+			vm, _ := m["versions"].(map[string]any)
+			if len(vm) == 0 {
+				return
+			}
+			updAt, _ := m["updated_at"].(string)
+			mu.Lock()
+			if manifest == nil || updAt > bestUpd {
+				manifest = m
+				bestUpd = updAt
+				src = rawURL
+			}
+			for k, rawV := range vm {
+				vs := strings.TrimSpace(fmt.Sprint(rawV))
+				if vs == "" || vs == "<nil>" {
+					continue
+				}
+				lk := strings.ToLower(strings.TrimSpace(k))
+				if cur, ok := mergedV[lk]; !ok || cur == "" || compareBinVersions(vs, cur) > 0 {
+					mergedV[lk] = vs
+				}
+			}
+			mu.Unlock()
+		}(u)
 	}
+	wg.Wait()
+
 	liveMPVer := h.fetchLiveMPulseVersion(irBase)
-	if manifest == nil {
-		vers := map[string]string{}
-		if liveMPVer != "" {
-			vers["mpulse"] = liveMPVer
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "synced": liveMPVer != "", "versions": vers})
-		return
+	if liveMPVer != "" && (mergedV["mpulse"] == "" || compareBinVersions(liveMPVer, mergedV["mpulse"]) > 0) {
+		mergedV["mpulse"] = liveMPVer
 	}
-	if liveMPVer != "" {
-		if vm, ok := manifest["versions"].(map[string]any); ok {
-			vm["mpulse"] = liveMPVer
-		}
+	if manifest == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "synced": len(mergedV) > 0, "versions": mergedV})
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":         true,
 		"synced":     true,
 		"source":     src,
 		"updated_at": manifest["updated_at"],
-		"versions":   manifest["versions"],
+		"versions":   mergedV,
 	})
 }
 
@@ -2284,10 +2328,42 @@ type ServerBinInfo struct {
 }
 
 var (
-	manifestCacheMu  sync.Mutex
-	manifestCacheVer map[string]string
-	manifestCacheAt  time.Time
+	manifestCacheMu      sync.Mutex
+	manifestCacheVer     map[string]string
+	manifestBundleSHA256 map[string]string
+	manifestCacheAt      time.Time
 )
+
+func fileSHA256Hex(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	hw := sha256.New()
+	if _, err := io.Copy(hw, f); err != nil {
+		return ""
+	}
+	return hex.EncodeToString(hw.Sum(nil))
+}
+
+func (h *Handler) isCachedBundleCurrent(arch, path string) bool {
+	fi, err := os.Stat(path)
+	if err != nil || fi.IsDir() || fi.Size() <= 1024 {
+		return false
+	}
+	a := normalizeLinuxArch(arch)
+	manifestCacheMu.Lock()
+	exp := ""
+	if manifestBundleSHA256 != nil {
+		exp = strings.ToLower(strings.TrimSpace(manifestBundleSHA256[a]))
+	}
+	manifestCacheMu.Unlock()
+	if len(exp) == 64 {
+		return strings.EqualFold(fileSHA256Hex(path), exp)
+	}
+	return time.Since(fi.ModTime()) < 30*time.Minute
+}
 
 func (h *Handler) invalidateServerBinCache(id int64) {
 	h.binCacheMu.Lock()
@@ -2304,18 +2380,86 @@ func normBinVer(v string) string {
 	return strings.TrimSpace(s)
 }
 
+func splitBinVerPreRel(v string) (base, pre string) {
+	s := normBinVer(v)
+	// Strip SemVer build metadata (+main-xxxxxxx) so e.g. Rathole 0.5.0 matches v0.5.0+main-a292f7e.
+	if idx := strings.IndexByte(s, '+'); idx >= 0 {
+		s = s[:idx]
+	}
+	if idx := strings.IndexByte(s, '-'); idx >= 0 {
+		return strings.TrimSpace(s[:idx]), strings.TrimSpace(s[idx+1:])
+	}
+	return s, ""
+}
+
+func comparePreRel(a, b string) int {
+	if a == b {
+		return 0
+	}
+	if a == "" {
+		return 1 // final release > pre-release
+	}
+	if b == "" {
+		return -1 // pre-release < final release
+	}
+	pa := strings.Split(a, ".")
+	pb := strings.Split(b, ".")
+	n := len(pa)
+	if len(pb) > n {
+		n = len(pb)
+	}
+	for i := 0; i < n; i++ {
+		if i >= len(pa) {
+			return -1
+		}
+		if i >= len(pb) {
+			return 1
+		}
+		ai, aErr := strconv.Atoi(pa[i])
+		bi, bErr := strconv.Atoi(pb[i])
+		if aErr == nil && bErr == nil {
+			if ai < bi {
+				return -1
+			}
+			if ai > bi {
+				return 1
+			}
+			continue
+		}
+		if pa[i] < pb[i] {
+			return -1
+		}
+		if pa[i] > pb[i] {
+			return 1
+		}
+	}
+	return 0
+}
+
+func compareBinVersions(cur, lat string) int {
+	cBase, cPre := splitBinVerPreRel(cur)
+	lBase, lPre := splitBinVerPreRel(lat)
+	if cBase == "" || lBase == "" {
+		return 0
+	}
+	if cmp := version.Compare(cBase, lBase); cmp != 0 {
+		return cmp
+	}
+	return comparePreRel(cPre, lPre)
+}
+
 func binVersionsDiffer(cur, lat string) bool {
 	c := normBinVer(cur)
 	l := normBinVer(lat)
 	if c == "" || l == "" {
 		return false
 	}
-	return version.Compare(c, l) < 0
+	return compareBinVersions(c, l) < 0
 }
 
 func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 	manifestCacheMu.Lock()
-	if !force && len(manifestCacheVer) > 0 && time.Since(manifestCacheAt) < 2*time.Minute {
+	if !force && len(manifestCacheVer) >= 5 && time.Since(manifestCacheAt) < 2*time.Minute {
 		cp := make(map[string]string, len(manifestCacheVer))
 		for k, v := range manifestCacheVer {
 			cp[k] = v
@@ -2331,53 +2475,100 @@ func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 	if irBase != "" {
 		irManifest = irBase + "/bundle-manifest.json"
 	}
-	urls := dedupeNonEmpty(defaultManifestGH, irManifest)
-	out := map[string]string{}
+	urls := dedupeNonEmpty(defaultManifestGH, irManifest, defaultIranMirrorBase+"/bundle-manifest.json")
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+
+	var (
+		mu              sync.Mutex
+		wg              sync.WaitGroup
+		out             = map[string]string{}
+		shaMap          = map[string]string{}
+		bestUpd         string
+		manifestDecoded bool
+	)
 	for _, u := range urls {
-		reqURL := u
-		if isMirrorURL(u, irBase) {
-			reqURL = u + "?t=" + strconv.FormatInt(time.Now().Unix(), 10)
-		}
-		reqM, rerr := http.NewRequest("GET", reqURL, nil)
-		if rerr != nil {
-			continue
-		}
-		reqM.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
-		reqM.Header.Set("Pragma", "no-cache")
-		client := h.httpClientForURL(10*time.Second, u, irBase)
-		resp, err := client.Do(reqM)
-		if err != nil {
-			continue
-		}
-		var m struct {
-			Versions map[string]string `json:"versions"`
-		}
-		decErr := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&m)
-		resp.Body.Close()
-		if resp.StatusCode == http.StatusOK && decErr == nil && len(m.Versions) > 0 {
-			for k, v := range m.Versions {
-				out[strings.ToLower(strings.TrimSpace(k))] = strings.TrimSpace(v)
+		wg.Add(1)
+		go func(rawURL string) {
+			defer wg.Done()
+			reqURL := rawURL
+			if isMirrorURL(rawURL, irBase) {
+				reqURL = rawURL + "?t=" + ts
 			}
-			break
+			reqM, rerr := http.NewRequest("GET", reqURL, nil)
+			if rerr != nil {
+				return
+			}
+			reqM.Header.Set("Cache-Control", "no-cache, no-store, max-age=0")
+			reqM.Header.Set("Pragma", "no-cache")
+			client := h.httpClientForURL(10*time.Second, rawURL, irBase)
+			resp, err := client.Do(reqM)
+			if err != nil {
+				return
+			}
+			var m struct {
+				UpdatedAt         string            `json:"updated_at"`
+				Versions          map[string]string `json:"versions"`
+				BundleSHA256      string            `json:"bundle_sha256"`
+				BundleArm64SHA256 string            `json:"bundle_arm64_sha256"`
+			}
+			decErr := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&m)
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusOK || decErr != nil || len(m.Versions) == 0 {
+				return
+			}
+			mu.Lock()
+			manifestDecoded = true
+			for k, v := range m.Versions {
+				lk := strings.ToLower(strings.TrimSpace(k))
+				vs := strings.TrimSpace(v)
+				if lk == "" || vs == "" {
+					continue
+				}
+				if cur, ok := out[lk]; !ok || cur == "" || compareBinVersions(vs, cur) > 0 {
+					out[lk] = vs
+				}
+			}
+			if m.UpdatedAt >= bestUpd {
+				bestUpd = m.UpdatedAt
+				if s := strings.ToLower(strings.TrimSpace(m.BundleSHA256)); len(s) == 64 {
+					shaMap["amd64"] = s
+				}
+				if s := strings.ToLower(strings.TrimSpace(m.BundleArm64SHA256)); len(s) == 64 {
+					shaMap["arm64"] = s
+				}
+			}
+			mu.Unlock()
+		}(u)
+	}
+	wg.Wait()
+
+	liveMP := h.fetchLiveMPulseVersion(irBase)
+
+	manifestCacheMu.Lock()
+	if manifestDecoded {
+		if liveMP != "" && (out["mpulse"] == "" || compareBinVersions(liveMP, out["mpulse"]) > 0) {
+			out["mpulse"] = liveMP
 		}
-	}
-	if liveMP := h.fetchLiveMPulseVersion(irBase); liveMP != "" {
-		out["mpulse"] = liveMP
-	}
-	if len(out) > 0 {
-		manifestCacheMu.Lock()
-		manifestCacheVer = out
+		manifestCacheVer = make(map[string]string, len(out))
+		for k, v := range out {
+			manifestCacheVer[k] = v
+		}
+		if len(shaMap) > 0 {
+			manifestBundleSHA256 = shaMap
+		}
 		manifestCacheAt = time.Now()
-		manifestCacheMu.Unlock()
 	} else {
-		manifestCacheMu.Lock()
-		if len(manifestCacheVer) > 0 {
-			for k, v := range manifestCacheVer {
+		// Never clobber a previously cached full manifest with an mpulse-only fallback!
+		for k, v := range manifestCacheVer {
+			if _, ok := out[k]; !ok {
 				out[k] = v
 			}
 		}
-		manifestCacheMu.Unlock()
+		if liveMP != "" && (out["mpulse"] == "" || compareBinVersions(liveMP, out["mpulse"]) > 0) {
+			out["mpulse"] = liveMP
+		}
 	}
+	manifestCacheMu.Unlock()
 	return out
 }
 
@@ -2580,7 +2771,7 @@ func (h *Handler) handleServersBinariesStatus(w http.ResponseWriter, r *http.Req
 			continue
 		}
 		if !force {
-			if cached, ok := h.binStatusCache[s.ID]; ok && cached.Checked && (now-cached.CheckedAt) < 300 {
+			if cached, ok := h.binStatusCache[s.ID]; ok && cached.Checked && (now-cached.CheckedAt) < 120 {
 				// Re-evaluate against latest manifest & live DB tunnels
 				needs, outdated, missing := evaluateBinInfo(cached.Installed, cached.Versions, latest)
 				cached.NeedsUpdate = needs
@@ -2865,12 +3056,20 @@ func (h *Handler) handleServerSetupLiveStart(w http.ResponseWriter, r *http.Requ
 			}
 		}
 		if len(want) == 0 {
-			// Auto-detect only outdated + missing components from cache or quick probe
+			// Always check fresh manifest versions so newly published engines are never missed by stale cache
+			latest := h.fetchManifestVersionsCached(true)
 			h.binCacheMu.Lock()
 			bi, okB := h.binStatusCache[id]
 			h.binCacheMu.Unlock()
-			if !okB || !bi.Checked {
-				latest := h.fetchManifestVersionsCached(false)
+			if okB && bi.Checked && (time.Now().Unix()-bi.CheckedAt) < 90 {
+				needs, outdated, missing := evaluateBinInfo(bi.Installed, bi.Versions, latest)
+				bi.NeedsUpdate = needs
+				bi.Outdated = outdated
+				bi.Missing = missing
+				h.binCacheMu.Lock()
+				h.binStatusCache[id] = bi
+				h.binCacheMu.Unlock()
+			} else {
 				bi = h.inspectOneServerBins(srv, latest)
 				if bi.Checked {
 					h.binCacheMu.Lock()
@@ -2986,11 +3185,14 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 	archBundleFile := bundleFileForArch(srvArch)
 	st := h.store.GetSettings()
 	irBase := strings.TrimRight(strings.TrimSpace(st.IranMirrorURL), "/")
+	tsNow := strconv.FormatInt(time.Now().Unix(), 10)
 	bundleGH := bundleGHForArch(srvArch)
 	bundleIR := ""
 	if irBase != "" {
-		bundleIR = irBase + "/" + archBundleFile
+		bundleIR = irBase + "/" + archBundleFile + "?t=" + tsNow
 	}
+	// Ensure manifest SHA-256 is warm so Master Cache staleness check is accurate
+	_ = h.fetchManifestVersionsCached(false)
 
 	src := reqSource
 	if src == "" || src == "auto" {
@@ -3011,6 +3213,8 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 		_ = h.runOnServer(srv, fmt.Sprintf("rm -rf %s 2>/dev/null || true", stageDir), 10*time.Second)
 	}()
 
+	cachedBundlePath := filepath.Join(h.cacheDir(), "bundle", archBundleFile)
+
 	// Step 1: Download & extract bundle to stageDir on remote server with fast Master Cache fallback
 	dlURL := bundleGH
 	srcEn, srcFa := "GitHub", "گیت‌هاب"
@@ -3026,7 +3230,7 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 			j.Stage = "Caching bundle on Master Server..."
 			j.StageFa = "در حال کش کردن باندل روی سرور مستر..."
 		})
-		if err := h.ensureCachedFileEx(action == "fresh", "bundle/"+archBundleFile, bundleGH, bundleIR); err != nil {
+		if err := h.ensureCachedFileEx(action == "fresh" || !h.isCachedBundleCurrent(srvArch, cachedBundlePath), "bundle/"+archBundleFile, bundleGH, bundleIR); err != nil {
 			updateJob(func(j *ServerLiveSetupJob) {
 				j.Running = false
 				j.Done = true
@@ -3040,12 +3244,9 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 		dlURL = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
 	}
 
-	cachedBundlePath := filepath.Join(h.cacheDir(), "bundle", archBundleFile)
 	inlineMaster := ""
-	if src != "master" {
-		if fi, serr := os.Stat(cachedBundlePath); serr == nil && !fi.IsDir() && fi.Size() > 1024 {
-			inlineMaster = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
-		}
+	if src != "master" && h.isCachedBundleCurrent(srvArch, cachedBundlePath) {
+		inlineMaster = h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
 	}
 
 	updateJob(func(j *ServerLiveSetupJob) {
@@ -3123,7 +3324,7 @@ echo "USED_SRC=$USED_SRC"
 			j.Stage = "Primary failed — switching to Master Server Cache..."
 			j.StageFa = "دانلود مستقیم ناموفق — دریافت سریع از کش سرور مستر..."
 		})
-		if cerr := h.ensureCachedFileEx(action == "fresh", "bundle/"+archBundleFile, bundleGH, bundleIR); cerr == nil {
+		if cerr := h.ensureCachedFileEx(action == "fresh" || !h.isCachedBundleCurrent(srvArch, cachedBundlePath), "bundle/"+archBundleFile, bundleGH, bundleIR); cerr == nil {
 			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
 			fbCmd := mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
 mc_fetch_file %[2]s "%[1]s/bundle.tar.gz" 10 150 1 && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1 && tar -xzf "%[1]s/bundle.tar.gz" -C "%[1]s" && [ -d "%[1]s/bin" ] && echo "USED_SRC=master"
@@ -3335,7 +3536,7 @@ fi`, sshclient.ShQuote(ghStandalone), mirrorListStr)
 				ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + sp.Bin + "-linux-" + srvArch
 				irStandalone := ""
 				if irBase != "" {
-					irStandalone = irBase + "/" + sp.Bin + "-linux-" + srvArch
+					irStandalone = irBase + "/" + sp.Bin + "-linux-" + srvArch + "?t=" + strconv.FormatInt(time.Now().Unix(), 10)
 				}
 				var standaloneURLs []string
 				if src == "mirror" {
