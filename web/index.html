@@ -41182,11 +41182,15 @@ window.addEventListener('message', (ev) => {
     </div>
     <!-- Official hanselime/paqet Engine Details Panel (Edit Tunnel) -->
     <details id="te-paqet-wrap" style="display:none; margin-top:8px; padding:10px 12px; border-radius:14px; background:var(--row); border:1.1px solid var(--border);" open>
-      <summary style="cursor:pointer; font-size:.77rem; font-weight:800; color:var(--accent); user-select:none;">Paqet Engine Settings (Official hanselime/paqet · KCP / TCP Flags / FEC)</summary>
+      <summary style="cursor:pointer; font-size:.77rem; font-weight:800; color:var(--accent); user-select:none;">Paqet Engine Settings (v3.12.9 Optimized · Cipher / KCP / TCP Flags / FEC)</summary>
       <div style="margin-top:9px;">
         <div class="row2">
           <div class="field" style="margin-bottom:7px;"><label>KCP Mode</label><select id="te-pq-mode" onchange="mcTogglePaqetManual('te')"><option value="fast">fast (Default)</option><option value="fast2">fast2 (Gaming)</option><option value="fast3">fast3 (Aggressive)</option><option value="normal">normal</option><option value="manual">manual (Custom)</option></select></div>
-          <div class="field" style="margin-bottom:7px;"><label>Connections (conn: 1–256)</label><input id="te-pq-conn" type="number" min="1" max="256" value="1" class="mono"></div>
+          <div class="field" style="margin-bottom:7px;"><label>Encryption Cipher (block)</label><select id="te-pq-block"><option value="aes-128-gcm">aes-128-gcm (Recommended · Fast)</option><option value="aes">aes (General)</option><option value="aes-128">aes-128 (Low CPU)</option><option value="aes-192">aes-192</option><option value="salsa20">salsa20 (Stream)</option><option value="sm4">sm4</option><option value="blowfish">blowfish</option><option value="twofish">twofish</option><option value="xor">xor (Fast · Minimal)</option><option value="none">none (Max Speed)</option><option value="null">null (No Encryption)</option></select></div>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>Connections (conn: 1–256)</label><input id="te-pq-conn" type="number" min="1" max="256" value="3" class="mono"></div>
+          <div class="field" style="margin-bottom:7px;"><label>TCPBuf / UDPBuf (bytes)</label><div style="display:flex;gap:6px;"><input id="te-pq-tcpbuf" type="number" min="4096" value="32768" class="mono" title="tcpbuf"><input id="te-pq-udpbuf" type="number" min="4096" value="16384" class="mono" title="udpbuf"></div></div>
         </div>
         <div class="row2">
           <div class="field" style="margin-bottom:7px;"><label>Local TCP Flag (e.g. PA, S, PA,A)</label><input id="te-pq-lflag" type="text" value="PA" class="mono" placeholder="PA"></div>
@@ -46473,13 +46477,17 @@ function renderM4SmartState(j) {
       <div id="mc-pg-nt-box" style="display:none; margin-top:8px; padding:8px 11px; border-radius:12px; background:var(--row); border:1px dashed var(--border);"></div>
     </div>
 
-    <!-- Dedicated Official hanselime/paqet Engine Details Panel (shown when Engine = Paqet) -->
+    <!-- Dedicated Paqet Engine Details Panel (v3.12.9 Optimized Core · shown when Engine = Paqet) -->
     <details id="m4-nt-paqet-wrap" style="display:none; margin-bottom:10px; padding:10px 12px; border-radius:14px; background:var(--row); border:1.1px solid var(--border);">
-      <summary style="cursor:pointer; font-size:.77rem; font-weight:800; color:var(--accent); user-select:none;" id="m4-nt-paqet-hdr">Paqet Engine Settings (Official hanselime/paqet · KCP / TCP Flags / FEC)</summary>
+      <summary style="cursor:pointer; font-size:.77rem; font-weight:800; color:var(--accent); user-select:none;" id="m4-nt-paqet-hdr">Paqet Engine Settings (v3.12.9 Optimized · Cipher / KCP / TCP Flags / FEC)</summary>
       <div style="margin-top:9px;">
         <div class="row2">
-          <div class="field" style="margin-bottom:7px;"><label>KCP Mode</label><select id="nt-pq-mode" class="m4-bubble-sel" style="width:100% !important;" onchange="mcTogglePaqetManual('nt')"><option value="fast">fast (Official Default)</option><option value="fast2">fast2 (Gaming)</option><option value="fast3">fast3 (Aggressive)</option><option value="normal">normal</option><option value="manual">manual (Custom)</option></select></div>
-          <div class="field" style="margin-bottom:7px;"><label>Connections (conn: 1–256)</label><input id="nt-pq-conn" type="number" min="1" max="256" value="1" class="mono m4-bubble-inp"></div>
+          <div class="field" style="margin-bottom:7px;"><label>KCP Mode</label><select id="nt-pq-mode" class="m4-bubble-sel" style="width:100% !important;" onchange="mcTogglePaqetManual('nt')"><option value="fast">fast (Default)</option><option value="fast2">fast2 (Gaming)</option><option value="fast3">fast3 (Aggressive)</option><option value="normal">normal</option><option value="manual">manual (Custom)</option></select></div>
+          <div class="field" style="margin-bottom:7px;"><label>Encryption Cipher (block)</label><select id="nt-pq-block" class="m4-bubble-sel" style="width:100% !important;"><option value="aes-128-gcm">aes-128-gcm (Recommended · Fast)</option><option value="aes">aes (General)</option><option value="aes-128">aes-128 (Low CPU)</option><option value="aes-192">aes-192</option><option value="salsa20">salsa20 (Stream)</option><option value="sm4">sm4</option><option value="blowfish">blowfish</option><option value="twofish">twofish</option><option value="xor">xor (Fast · Minimal)</option><option value="none">none (Max Speed)</option><option value="null">null (No Encryption)</option></select></div>
+        </div>
+        <div class="row2">
+          <div class="field" style="margin-bottom:7px;"><label>Connections (conn: 1–256)</label><input id="nt-pq-conn" type="number" min="1" max="256" value="3" class="mono m4-bubble-inp"></div>
+          <div class="field" style="margin-bottom:7px;"><label>TCPBuf / UDPBuf (bytes)</label><div style="display:flex;gap:6px;"><input id="nt-pq-tcpbuf" type="number" min="4096" value="32768" class="mono m4-bubble-inp" title="tcpbuf"><input id="nt-pq-udpbuf" type="number" min="4096" value="16384" class="mono m4-bubble-inp" title="udpbuf"></div></div>
         </div>
         <div class="row2">
           <div class="field" style="margin-bottom:7px;"><label>Local TCP Flag (PA, S, A, PA,A)</label><input id="nt-pq-lflag" type="text" value="PA" class="mono m4-bubble-inp" placeholder="PA"></div>
@@ -46917,7 +46925,7 @@ const MC_DIR_ENGINES = {
     ],
     direct: [
       ['mpulse_direct',   'MPulse (GRE · 6to4 · TCPMUX · WSSMUX)'],
-      ['paqet',           'Paqet (Official KCP · Raw TCP)'],
+      ['paqet',           'Paqet (v3.12.9 Optimized · KCP)'],
       ['backpack_direct', 'BackPack'],
       ['eztunnel_direct', 'EZTunnel'],
       ['wattun_direct',   'WatTunnel'],
@@ -46935,7 +46943,7 @@ const MC_DIR_ENGINES = {
     ],
     direct: [
       ['mpulse_direct',   'MPulse (GRE · 6to4 · TCPMUX · WSSMUX)'],
-      ['paqet',           'Paqet (Official KCP · Raw TCP)'],
+      ['paqet',           'Paqet (v3.12.9 Optimized · KCP)'],
       ['backpack_direct', 'BackPack'],
       ['eztunnel_direct', 'EZTunnel'],
       ['wattun_direct',   'WatTunnel']
@@ -47055,7 +47063,10 @@ function mcLoadPaqetUI(pfx, ex, baseTr) {
   const defMode = ex.paqet_mode || (['fast', 'fast2', 'fast3', 'normal', 'manual'].includes(t) ? t : 'fast');
   const setV = (id, v) => { if ($(id)) $(id).value = String(v); };
   setV(`${pfx}-pq-mode`, defMode);
-  setV(`${pfx}-pq-conn`, ex.paqet_conn || 1);
+  setV(`${pfx}-pq-block`, ex.paqet_block || 'aes-128-gcm');
+  setV(`${pfx}-pq-conn`, ex.paqet_conn || 3);
+  setV(`${pfx}-pq-tcpbuf`, ex.paqet_tcpbuf || 32768);
+  setV(`${pfx}-pq-udpbuf`, ex.paqet_udpbuf || 16384);
   setV(`${pfx}-pq-lflag`, ex.paqet_local_flag || (t === 'syn' ? 'S' : 'PA'));
   setV(`${pfx}-pq-rflag`, ex.paqet_remote_flag || (t === 'syn' ? 'SA' : 'PA'));
   setV(`${pfx}-pq-fproto`, ex.paqet_fwd_proto || 'both');
@@ -47085,7 +47096,10 @@ function mcReadPaqetPayload(pfx) {
   const sockMb = num(`${pfx}-pq-sockmb`, 0);
   const out = {
     paqet_mode: mode,
-    paqet_conn: Math.max(1, Math.min(256, num(`${pfx}-pq-conn`, 1))),
+    paqet_block: ($(`${pfx}-pq-block`) && $(`${pfx}-pq-block`).value) || 'aes-128-gcm',
+    paqet_conn: Math.max(1, Math.min(256, num(`${pfx}-pq-conn`, 3))),
+    paqet_tcpbuf: Math.max(4096, num(`${pfx}-pq-tcpbuf`, 32768)),
+    paqet_udpbuf: Math.max(4096, num(`${pfx}-pq-udpbuf`, 16384)),
     paqet_local_flag: (($(`${pfx}-pq-lflag`) && $(`${pfx}-pq-lflag`).value) || 'PA').trim(),
     paqet_remote_flag: (($(`${pfx}-pq-rflag`) && $(`${pfx}-pq-rflag`).value) || 'PA').trim(),
     paqet_fwd_proto: ($(`${pfx}-pq-fproto`) && $(`${pfx}-pq-fproto`).value) || 'both',

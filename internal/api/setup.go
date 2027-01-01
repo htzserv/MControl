@@ -1494,7 +1494,7 @@ fi`
 			for _, u := range rawList {
 				qList = append(qList, sshclient.ShQuote(u))
 			}
-			pqApi := "https://api.github.com/repos/hanselime/paqet/releases/latest"
+			pqApi := "https://api.github.com/repos/behzadea12/Paqet-Tunnel-Manager/releases/latest"
 			fallbackCmd = fmt.Sprintf(` || (PQ_D=$(mktemp -d); trap 'rm -rf "$PQ_D"' EXIT; PQ_OK=0; for _fu in %s; do if mc_fetch_file "$_fu" "$PQ_D/paqet" 8 25 0 && mc_elf_arch_ok "$PQ_D/paqet"; then install -m 755 "$PQ_D/paqet" /usr/local/bin/paqet.mcnew && mv -f /usr/local/bin/paqet.mcnew /usr/local/bin/paqet && PQ_OK=1 && break; fi; done; if [ "$PQ_OK" != "1" ]; then _pqu=$(curl -fsSL --connect-timeout 8 --max-time 15 %s 2>/dev/null | grep -oE 'https://[^"]+paqet-linux-%s[^"]*\.tar\.gz' | head -n1 || true); if [ -n "$_pqu" ] && mc_fetch_file "$_pqu" "$PQ_D/pq.tgz" 8 45 0 && tar -xzf "$PQ_D/pq.tgz" -C "$PQ_D" 2>/dev/null; then _pb=$(find "$PQ_D" -maxdepth 3 -type f -name 'paqet*' ! -name '*.tar.gz' ! -name '*.tgz' ! -name 'SHA256SUMS*' | head -n1); if [ -n "$_pb" ] && mc_elf_arch_ok "$_pb"; then install -m 755 "$_pb" /usr/local/bin/paqet.mcnew && mv -f /usr/local/bin/paqet.mcnew /usr/local/bin/paqet && PQ_OK=1; fi; fi; fi; [ "$PQ_OK" = "1" ])`, strings.Join(qList, " "), sshclient.ShQuote(pqApi), srvArch)
 		}
 		if req.Source == "master" {
@@ -3586,7 +3586,7 @@ if [ ! -s "$SRC" ] || ! mc_elf_arch_ok "$SRC"; then
   rm -rf "$_EZD"
 fi`, sshclient.ShQuote(ezTar))
 				} else if sp.Bin == "paqet" {
-					pqApi := "https://api.github.com/repos/hanselime/paqet/releases/latest"
+					pqApi := "https://api.github.com/repos/behzadea12/Paqet-Tunnel-Manager/releases/latest"
 					fallbackSingle += fmt.Sprintf(`
 if [ ! -s "$SRC" ] || ! mc_elf_arch_ok "$SRC"; then
   _PQD=$(mktemp -d)
@@ -3816,6 +3816,19 @@ if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
         fi
         ldconfig >/dev/null 2>&1 || true
         EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$?
+      fi
+      if [ "$EXEC_RC" -eq 126 ] || [ "$EXEC_RC" -eq 127 ] || printf '%%s\n' "$EXEC_OUT" | grep -qi 'GLIBC_'; then
+        _PQF=$(mktemp -d)
+        _PQFU=$(curl -fsSL --connect-timeout 10 --max-time 15 "https://api.github.com/repos/hanselime/paqet/releases/latest" 2>/dev/null | grep -oE 'https://[^"]+paqet-linux-%[8]s[^"]*\.tar\.gz' | head -n1 || true)
+        if [ -n "$_PQFU" ] && mc_fetch_file "$_PQFU" "$_PQF/pq.tgz" 10 45 0 && tar -xzf "$_PQF/pq.tgz" -C "$_PQF" 2>/dev/null; then
+          _PQFB=$(find "$_PQF" -maxdepth 3 -type f -name 'paqet*' ! -name '*.tar.gz' ! -name '*.tgz' ! -name 'SHA256SUMS*' | head -n1)
+          if [ -n "$_PQFB" ] && mc_elf_arch_ok "$_PQFB"; then
+            install -m 755 "$_PQFB" /usr/local/bin/paqet.mcnew 2>/dev/null && mv -f /usr/local/bin/paqet.mcnew /usr/local/bin/paqet 2>/dev/null
+            TARGET="/usr/local/bin/paqet"
+            EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$?
+          fi
+        fi
+        rm -rf "$_PQF"
       fi
       ;;
     speedtest)   EXEC_OUT=$(timeout 2 "$TARGET" --accept-license --accept-gdpr --version 2>&1); EXEC_RC=$? ;;

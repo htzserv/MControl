@@ -3296,9 +3296,12 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		WatFEC             string `json:"wat_fec"`
 		WatUDPHop          int    `json:"wat_udp_hop"`
 		WatBondMode        string `json:"wat_bond_mode"`
-		// Official hanselime/paqet full engine options
+		// Paqet full engine options (behzadea12/Paqet-Tunnel-Manager v3.12.9 + hanselime/paqet compatible)
 		PaqetMode         string `json:"paqet_mode"`
+		PaqetBlock        string `json:"paqet_block"`
 		PaqetConn         int    `json:"paqet_conn"`
+		PaqetTCPBuf       int    `json:"paqet_tcpbuf"`
+		PaqetUDPBuf       int    `json:"paqet_udpbuf"`
 		PaqetLocalFlag    string `json:"paqet_local_flag"`
 		PaqetRemoteFlag   string `json:"paqet_remote_flag"`
 		PaqetFwdProto     string `json:"paqet_fwd_proto"`
@@ -3560,7 +3563,10 @@ func (h *Handler) handleCreateTunnel(w http.ResponseWriter, r *http.Request) {
 		WatUDPHop:          req.WatUDPHop,
 		WatBondMode:        strings.TrimSpace(req.WatBondMode),
 		PaqetMode:          strings.TrimSpace(req.PaqetMode),
+		PaqetBlock:         strings.TrimSpace(req.PaqetBlock),
 		PaqetConn:          req.PaqetConn,
+		PaqetTCPBuf:        req.PaqetTCPBuf,
+		PaqetUDPBuf:        req.PaqetUDPBuf,
 		PaqetLocalFlag:     strings.TrimSpace(req.PaqetLocalFlag),
 		PaqetRemoteFlag:    strings.TrimSpace(req.PaqetRemoteFlag),
 		PaqetFwdProto:      strings.TrimSpace(req.PaqetFwdProto),
@@ -5235,7 +5241,21 @@ echo "active"
 		}
 		pqConn := exPq.PaqetConn
 		if pqConn < 1 || pqConn > 256 {
-			pqConn = 1
+			pqConn = 3
+		}
+		pqBlock := strings.ToLower(strings.TrimSpace(exPq.PaqetBlock))
+		switch pqBlock {
+		case "aes-128-gcm", "aes", "aes-128", "aes-192", "salsa20", "sm4", "blowfish", "twofish", "xor", "none", "null":
+		default:
+			pqBlock = "aes-128-gcm"
+		}
+		pqTCPBuf := exPq.PaqetTCPBuf
+		if pqTCPBuf < 4096 || pqTCPBuf > 64*1024*1024 {
+			pqTCPBuf = 32768
+		}
+		pqUDPBuf := exPq.PaqetUDPBuf
+		if pqUDPBuf < 4096 || pqUDPBuf > 64*1024*1024 {
+			pqUDPBuf = 16384
 		}
 		pqLocalFlag := strings.TrimSpace(exPq.PaqetLocalFlag)
 		pqRemoteFlag := strings.TrimSpace(exPq.PaqetRemoteFlag)
@@ -5329,9 +5349,8 @@ echo "active"
 		}
 		buildKCPYAML := func(rcvwnd, sndwnd int) string {
 			var kb strings.Builder
-			// Include key + block inside kcp too for dual-compatibility with both official hanselime/paqet v1.0.0-alpha.22
-			// (which reads transport.key and ignores unknown kcp fields) and older alpha.19/v3.x builds (which read transport.kcp.key).
-			kb.WriteString("    block: \"aes\"\n    key: \"${PAQ_TOK}\"\n")
+			// Include key + block inside kcp (required by behzadea12 v3.12.9 optimized core) alongside transport.key (for hanselime fallback).
+			kb.WriteString(fmt.Sprintf("    block: %q\n    key: \"${PAQ_TOK}\"\n", pqBlock))
 			kb.WriteString(fmt.Sprintf("    mode: %q\n", pqMode))
 			if pqMode == "manual" {
 				nd := 1
@@ -5493,6 +5512,8 @@ network:
 transport:
   protocol: "kcp"
   conn: %d
+  tcpbuf: %d
+  udpbuf: %d
   key: "${PAQ_TOK}"
   kcp:
 %sEOF
@@ -5536,7 +5557,7 @@ if ! systemctl is-active --quiet %s.service; then
 fi
 echo "active"
 `, paqLibpcapCheck, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqTokClean), srvNetDetect,
-			yamlPath, t.TunnelPort, srvNetYAML, srvLocalFlagYAML, srvRemoteFlagYAML, srvSockbuf, pqConn, buildKCPYAML(srvRcvwnd, srvSndwnd), yamlPath,
+			yamlPath, t.TunnelPort, srvNetYAML, srvLocalFlagYAML, srvRemoteFlagYAML, srvSockbuf, pqConn, pqTCPBuf, pqUDPBuf, buildKCPYAML(srvRcvwnd, srvSndwnd), yamlPath,
 			cfgDir, unit, cleanPaqetIpt,
 			iptBin, t.TunnelPort, tag, iptBin, t.TunnelPort, tag, iptBin, t.TunnelPort, tag,
 			cfgDir, unit,
@@ -5571,6 +5592,8 @@ server:
 transport:
   protocol: "kcp"
   conn: %d
+  tcpbuf: %d
+  udpbuf: %d
   key: "${PAQ_TOK}"
   kcp:
 %sEOF
@@ -5619,7 +5642,7 @@ if ! systemctl is-active --quiet %s.service; then
 fi
 echo "active"
 `, paqLibpcapCheck, tunnelKernelSysctlTuning, cfgDir, sshclient.ShQuote(paqTokClean), sshclient.ShQuote(paqetServerHost), cliNetDetect,
-			yamlPath, fwdYaml.String(), cliNetYAML, cliLocalFlagYAML, cliRemoteFlagYAML, cliSockbuf, cliSrvAddrYAML, pqConn, buildKCPYAML(cliRcvwnd, cliSndwnd), yamlPath,
+			yamlPath, fwdYaml.String(), cliNetYAML, cliLocalFlagYAML, cliRemoteFlagYAML, cliSockbuf, cliSrvAddrYAML, pqConn, pqTCPBuf, pqUDPBuf, buildKCPYAML(cliRcvwnd, cliSndwnd), yamlPath,
 			cfgDir, unit, cfgDir, unit, cleanPaqetIpt,
 			iptBin, t.TunnelPort, tag, iptBin, t.TunnelPort, tag, iptBin, t.TunnelPort, tag, iptBin, t.TunnelPort, tag, iptBin, t.TunnelPort, tag,
 			cfgDir, unit,
@@ -7425,7 +7448,10 @@ type backhaulExtraOpts struct {
 	WatUDPHop          int               `json:"wat_udp_hop,omitempty"`
 	WatBondMode        string            `json:"wat_bond_mode,omitempty"`
 	PaqetMode          string            `json:"paqet_mode,omitempty"`
+	PaqetBlock         string            `json:"paqet_block,omitempty"`
 	PaqetConn          int               `json:"paqet_conn,omitempty"`
+	PaqetTCPBuf        int               `json:"paqet_tcpbuf,omitempty"`
+	PaqetUDPBuf        int               `json:"paqet_udpbuf,omitempty"`
 	PaqetLocalFlag     string            `json:"paqet_local_flag,omitempty"`
 	PaqetRemoteFlag    string            `json:"paqet_remote_flag,omitempty"`
 	PaqetFwdProto      string            `json:"paqet_fwd_proto,omitempty"`

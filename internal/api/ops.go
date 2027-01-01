@@ -218,7 +218,10 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		ProxyProtocol     *bool             `json:"proxy_protocol"`
 		RateLimitMbps     *int              `json:"rate_limit_mbps"`
 		PaqetMode         *string           `json:"paqet_mode"`
+		PaqetBlock        *string           `json:"paqet_block"`
 		PaqetConn         *int              `json:"paqet_conn"`
+		PaqetTCPBuf       *int              `json:"paqet_tcpbuf"`
+		PaqetUDPBuf       *int              `json:"paqet_udpbuf"`
 		PaqetLocalFlag    *string           `json:"paqet_local_flag"`
 		PaqetRemoteFlag   *string           `json:"paqet_remote_flag"`
 		PaqetFwdProto     *string           `json:"paqet_fwd_proto"`
@@ -319,7 +322,7 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "entry (Iran) and exit (Foreign) servers must be different")
 		return
 	}
-	paqetTouched := req.PaqetMode != nil || req.PaqetConn != nil || req.PaqetLocalFlag != nil || req.PaqetRemoteFlag != nil || req.PaqetFwdProto != nil || req.PaqetMTU != nil || req.PaqetRcvwnd != nil || req.PaqetSndwnd != nil || req.PaqetDshard != nil || req.PaqetPshard != nil || req.PaqetSockbuf != nil || req.PaqetSmuxbuf != nil || req.PaqetStreambuf != nil || req.PaqetSmuxkalive != nil || req.PaqetSmuxktimeout != nil || req.PaqetNoDelay != nil || req.PaqetInterval != nil || req.PaqetResend != nil || req.PaqetNoCongestion != nil || req.PaqetWDelay != nil || req.PaqetAckNoDelay != nil
+	paqetTouched := req.PaqetMode != nil || req.PaqetBlock != nil || req.PaqetConn != nil || req.PaqetTCPBuf != nil || req.PaqetUDPBuf != nil || req.PaqetLocalFlag != nil || req.PaqetRemoteFlag != nil || req.PaqetFwdProto != nil || req.PaqetMTU != nil || req.PaqetRcvwnd != nil || req.PaqetSndwnd != nil || req.PaqetDshard != nil || req.PaqetPshard != nil || req.PaqetSockbuf != nil || req.PaqetSmuxbuf != nil || req.PaqetStreambuf != nil || req.PaqetSmuxkalive != nil || req.PaqetSmuxktimeout != nil || req.PaqetNoDelay != nil || req.PaqetInterval != nil || req.PaqetResend != nil || req.PaqetNoCongestion != nil || req.PaqetWDelay != nil || req.PaqetAckNoDelay != nil
 	extraTouched := req.Preset != nil || req.SNI != nil || req.UTLSFingerprint != nil || req.TLSFragment != nil || req.AggressivePool != nil || req.MTU != nil || req.PortHopRange != nil || req.XHTTPPath != nil || req.WSPath != nil || req.WSPlainHTTP != nil || req.GRPCServiceName != nil || req.DNSDomain != nil || req.FallbackAddr != nil || req.KernelEncrypt != nil || req.ProxyProtocol != nil || req.RateLimitMbps != nil || paqetTouched
 	if extraTouched || req.VIPPortMap != nil || req.OverrideIPsSet || strings.TrimSpace(req.IranIPOverride) != "" || strings.TrimSpace(req.ForeignIPOverride) != "" {
 		var ex backhaulExtraOpts
@@ -377,8 +380,17 @@ func (h *Handler) handleUpdateTunnel(w http.ResponseWriter, r *http.Request) {
 		if req.PaqetMode != nil {
 			ex.PaqetMode = strings.TrimSpace(*req.PaqetMode)
 		}
+		if req.PaqetBlock != nil {
+			ex.PaqetBlock = strings.TrimSpace(*req.PaqetBlock)
+		}
 		if req.PaqetConn != nil && *req.PaqetConn >= 0 && *req.PaqetConn <= 256 {
 			ex.PaqetConn = *req.PaqetConn
+		}
+		if req.PaqetTCPBuf != nil && *req.PaqetTCPBuf >= 0 {
+			ex.PaqetTCPBuf = *req.PaqetTCPBuf
+		}
+		if req.PaqetUDPBuf != nil && *req.PaqetUDPBuf >= 0 {
+			ex.PaqetUDPBuf = *req.PaqetUDPBuf
 		}
 		if req.PaqetLocalFlag != nil {
 			ex.PaqetLocalFlag = strings.TrimSpace(*req.PaqetLocalFlag)
