@@ -454,13 +454,22 @@ func (h *Handler) smartPingOne(from *db.Server, targetIP string, isV6 bool) Smar
 	if isV6 {
 		flag = "-6"
 	}
-	cmd := fmt.Sprintf("ping %s -c 3 -W 1 -i 0.2 %s 2>&1 || true", flag, sshclient.ShQuote(targetIP))
-	res := h.runOnServer(from, cmd, 7*time.Second)
+	cmd := fmt.Sprintf("ping %s -c 3 -W 2 -i 0.25 %s 2>&1 || true", flag, sshclient.ShQuote(targetIP))
+	if isV6 {
+		cmd = fmt.Sprintf(`if ping -6 -c 1 -W 1 ::1 >/dev/null 2>&1; then
+  ping -6 -c 3 -W 2 -i 0.25 %[1]s 2>&1 || true
+elif command -v ping6 >/dev/null 2>&1; then
+  ping6 -c 3 -W 2 -i 0.25 %[1]s 2>&1 || true
+else
+  ping -6 -c 3 -W 2 -i 0.25 %[1]s 2>&1 || true
+fi`, sshclient.ShQuote(targetIP))
+	}
+	res := h.runOnServer(from, cmd, 9*time.Second)
 	out := res.Output
 	st := SmartPingStat{IP: targetIP, LossPct: 100}
 	if m := smartPingLossRe.FindStringSubmatch(out); len(m) == 2 {
 		if v, e := strconv.ParseFloat(m[1], 64); e == nil {
-			st.LossPct = v
+			st.LossPct = math.Round(v)
 		}
 	}
 	if m := smartPingAvgRe.FindStringSubmatch(out); len(m) == 2 {
@@ -480,12 +489,59 @@ func (h *Handler) smartPingOne(from *db.Server, targetIP string, isV6 bool) Smar
 			return st
 		}
 	}
+	// If ICMPv6 echo fails/is filtered, fall back to a real TCPv6 SYN/ACK-or-RST RTT probe
+	// (a connect OR ECONNREFUSED/RST both prove live IPv6 routing and measure real RTT).
 	if isV6 {
-		st.ICMPBlocked = true
-		st.Error = "ICMP Blocked"
-	} else {
-		st.Error = "Unreachable"
+		tcpCmd := fmt.Sprintf(`if command -v python3 >/dev/null 2>&1; then
+  python3 - %s <<'PY'
+import errno, socket, sys, time
+ip = sys.argv[1]
+for port in (22, 443, 80, 2054):
+    s = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    s.settimeout(1.8)
+    t0 = time.monotonic()
+    try:
+        s.connect((ip, port, 0, 0))
+        ms = (time.monotonic() - t0) * 1000.0
+        print(f"TCP6_OK:{ms:.1f}")
+        s.close()
+        sys.exit(0)
+    except OSError as e:
+        ms = (time.monotonic() - t0) * 1000.0
+        s.close()
+        if e.errno in (errno.ECONNREFUSED, errno.ECONNRESET):
+            print(f"TCP6_OK:{ms:.1f}")
+            sys.exit(0)
+        if e.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.EADDRNOTAVAIL):
+            print("TCP6_UNREACH")
+            sys.exit(0)
+print("TCP6_TIMEOUT")
+PY
+fi`, sshclient.ShQuote(targetIP))
+		tr := h.runOnServer(from, tcpCmd, 8*time.Second)
+		for _, ln := range strings.Split(tr.Output, "\n") {
+			ln = strings.TrimSpace(ln)
+			if strings.HasPrefix(ln, "TCP6_OK:") {
+				if v, e := strconv.ParseFloat(strings.TrimPrefix(ln, "TCP6_OK:"), 64); e == nil && v > 0 {
+					st.Ms = math.Round(v*10) / 10
+					st.LossPct = 0
+					st.OK = true
+					return st
+				}
+			}
+			if ln == "TCP6_UNREACH" {
+				st.Error = "No IPv6 route"
+				return st
+			}
+		}
+		if strings.Contains(strings.ToLower(out), "network is unreachable") || strings.Contains(strings.ToLower(out), "cannot assign requested address") {
+			st.Error = "No IPv6 route"
+		} else {
+			st.Error = "Timeout"
+		}
+		return st
 	}
+	st.Error = "Unreachable"
 	return st
 }
 
@@ -1411,11 +1467,15 @@ func (h *Handler) handleTunnelPairPing(w http.ResponseWriter, r *http.Request) {
 	frV6 := strings.TrimSpace(foreign.IPv6)
 
 	var wg6 sync.WaitGroup
-	if !strings.Contains(irV6, ":") {
+	validGlobalV6 := func(v string) bool {
+		v = strings.TrimSpace(v)
+		return strings.Contains(v, ":") && !strings.HasPrefix(strings.ToLower(v), "fe80:") && !strings.EqualFold(v, "N/A") && v != "::1"
+	}
+	if !validGlobalV6(irV6) {
 		wg6.Add(1)
 		go func() { defer wg6.Done(); irV6 = h.probeServerGlobalIPv6(iran) }()
 	}
-	if !strings.Contains(frV6, ":") {
+	if !validGlobalV6(frV6) {
 		wg6.Add(1)
 		go func() { defer wg6.Done(); frV6 = h.probeServerGlobalIPv6(foreign) }()
 	}
@@ -1423,8 +1483,8 @@ func (h *Handler) handleTunnelPairPing(w http.ResponseWriter, r *http.Request) {
 
 	hasIrV4 := irV4 != "" && !strings.EqualFold(irV4, "N/A")
 	hasFrV4 := frV4 != "" && !strings.EqualFold(frV4, "N/A")
-	hasIrV6 := strings.Contains(irV6, ":") && !strings.HasPrefix(strings.ToLower(irV6), "fe80:")
-	hasFrV6 := strings.Contains(frV6, ":") && !strings.HasPrefix(strings.ToLower(frV6), "fe80:")
+	hasIrV6 := validGlobalV6(irV6)
+	hasFrV6 := validGlobalV6(frV6)
 
 	var p4IF, p4FI, p6IF, p6FI SmartPingStat
 	var wg sync.WaitGroup
@@ -1441,14 +1501,22 @@ func (h *Handler) handleTunnelPairPing(w http.ResponseWriter, r *http.Request) {
 		go func() { defer wg.Done(); p4FI = h.smartPingOne(foreign, irV4, false) }()
 	}
 	if hasFrV6 {
-		testedCount++
-		wg.Add(1)
-		go func() { defer wg.Done(); p6IF = h.smartPingOne(iran, frV6, true) }()
+		if hasIrV6 {
+			testedCount++
+			wg.Add(1)
+			go func() { defer wg.Done(); p6IF = h.smartPingOne(iran, frV6, true) }()
+		} else {
+			p6IF = SmartPingStat{IP: frV6, LossPct: 100, Error: "No IPv6 on Iran"}
+		}
 	}
 	if hasIrV6 {
-		testedCount++
-		wg.Add(1)
-		go func() { defer wg.Done(); p6FI = h.smartPingOne(foreign, irV6, true) }()
+		if hasFrV6 {
+			testedCount++
+			wg.Add(1)
+			go func() { defer wg.Done(); p6FI = h.smartPingOne(foreign, irV6, true) }()
+		} else {
+			p6FI = SmartPingStat{IP: irV6, LossPct: 100, Error: "No IPv6 on Foreign"}
+		}
 	}
 	wg.Wait()
 
@@ -1459,6 +1527,8 @@ func (h *Handler) handleTunnelPairPing(w http.ResponseWriter, r *http.Request) {
 		"has_fr_v4":    hasFrV4,
 		"has_ir_v6":    hasIrV6,
 		"has_fr_v6":    hasFrV6,
+		"ir_v6":        irV6,
+		"fr_v6":        frV6,
 		"v4_ir_to_fr":  p4IF,
 		"v4_fr_to_ir":  p4FI,
 		"v6_ir_to_fr":  p6IF,

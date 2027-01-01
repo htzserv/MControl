@@ -47599,14 +47599,15 @@ function mcBuildPingChipsHtml(r, irId, frId, fa) {
   const addChip = (dirHtml, ver, st) => {
     if (!st) return '';
     if (st.ok) {
-      return `<span class="m4-pp-chip ok mono" style="display:inline-flex;align-items:center;gap:5px;">${dirHtml}<span>${ver}: ${st.ms}ms${st.loss_pct > 0 ? ' (' + st.loss_pct + '%)' : ''}</span></span>`;
+      const loss = Math.round(Number(st.loss_pct || 0));
+      return `<span class="m4-pp-chip ok mono" style="display:inline-flex;align-items:center;gap:5px;">${dirHtml}<span>${ver}: ${st.ms}ms${loss > 0 ? ' (' + loss + '%)' : ''}</span></span>`;
     }
-    // Skip noisy "ICMP blocked" chips (especially IPv6 ICMP blocked)
-    if (st.icmp_blocked) return '';
-    if (ver === 'v4') {
-      return `<span class="m4-pp-chip err mono" style="display:inline-flex;align-items:center;gap:5px;">${dirHtml}<span>${ver}: ${fa ? 'ناموفق' : 'Fail'}</span></span>`;
-    }
-    return '';
+    const rawErr = String(st.error || '').trim();
+    const isNoV6 = /no ipv6/i.test(rawErr);
+    const failLbl = isNoV6
+      ? (fa ? 'بدون IPv6' : rawErr)
+      : (/timeout/i.test(rawErr) ? (fa ? 'تایم‌اوت' : 'Timeout') : (fa ? 'ناموفق' : 'Fail'));
+    return `<span class="m4-pp-chip ${isNoV6 ? 'muted' : 'err'} mono" style="display:inline-flex;align-items:center;gap:5px;">${dirHtml}<span>${ver}: ${esc(failLbl)}</span></span>`;
   };
 
   let chips = '';
@@ -47614,6 +47615,9 @@ function mcBuildPingChipsHtml(r, irId, frId, fa) {
   if (r.has_ir_v4 !== false) chips += addChip(dirFI, 'v4', r.v4_fr_to_ir);
   if (r.has_fr_v6) chips += addChip(dirIF, 'v6', r.v6_ir_to_fr);
   if (r.has_ir_v6) chips += addChip(dirFI, 'v6', r.v6_fr_to_ir);
+  if (!r.has_fr_v6 && !r.has_ir_v6) {
+    chips += `<span class="m4-pp-chip muted mono" style="display:inline-flex;align-items:center;gap:5px;"><span>v6: ${fa ? 'بدون IPv6' : 'No IPv6'}</span></span>`;
+  }
   return chips || `<span class="m4-pp-chip muted mono">${fa ? 'پاسخ پینگ دریافت نشد' : 'No ping reply'}</span>`;
 }
 
@@ -47625,7 +47629,7 @@ async function mcRunQuickPingOnly(irId, frId, btn, box) {
     box.innerHTML = `<span class="m4-pp-chip muted">${fa ? 'در حال تست پینگ دوطرفه...' : 'Running bidirectional ping...'}</span>`;
   }
   try {
-    const r = await api('api/tunnels/pair-ping', 'POST', { iran_server_id: irId, foreign_server_id: frId }, 18000);
+    const r = await api('api/tunnels/pair-ping', 'POST', { iran_server_id: irId, foreign_server_id: frId }, 24000);
     if (!r || !r.ok) {
       if (box) box.innerHTML = `<span class="m4-pp-chip err">${esc((r && r.error) || (fa ? 'پینگ ناموفق بود' : 'Ping failed'))}</span>`;
       return;
