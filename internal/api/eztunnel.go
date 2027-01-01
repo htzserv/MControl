@@ -395,16 +395,22 @@ func buildEZTunnelDeployScripts(t *db.Tunnel, iran, foreign *db.Server, ports []
 			ent["kcp"] = kObj
 		}
 		if spec.Transport == "fec-udp" {
-			fObj := map[string]any{}
+			fObj := map[string]any{
+				"mtu_discovery": true,
+				"parity_max":    4,
+				"smart_resend":  1,
+				"max_window":    4096,
+			}
+			if !spec.GameMode {
+				fObj["parity_span"] = 4
+			}
 			if spec.Lookalike != "" {
 				fObj["lookalike"] = spec.Lookalike
 			}
 			if ex.MTU >= 512 && ex.MTU <= 1500 {
 				fObj["mtu"] = ex.MTU
 			}
-			if len(fObj) > 0 {
-				ent["fec"] = fObj
-			}
+			ent["fec"] = fObj
 		}
 		if spec.Transport == "parallax" && spec.ParallaxPacket {
 			ent["parallax"] = map[string]any{"mode": "packet"}

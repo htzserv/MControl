@@ -95,35 +95,52 @@ done
 hash -r 2>/dev/null || true
 `
 
-// mcFetchFileSh provides a fast-fail, IPv4-first, stall-protected downloader for remote servers:
-//   - Prefers IPv4 (-4) and falls back to dual-stack only on IPv4 resolve/connect failure (exit 6/7).
-//   - Aborts stalled/throttled connections early (--speed-limit 8192 --speed-time 6) instead of hanging.
-//   - Retries with -k ONLY on actual TLS/CA verification errors (exit 35/51/60/77) unless insecure=1.
-//   - Records the concise failure reason in MC_LAST_DL_ERR instead of swallowing diagnostics silently.
+// mcFetchFileSh provides a resilient, IPv4-first, stall-protected downloader for remote servers:
+//   - Prefers IPv4 (-4), falls back to dual-stack on resolve/connect failure (exit 6/7).
+//   - Tolerates slow/throttled links (--speed-limit 1024 --speed-time 15) instead of aborting early.
+//   - Retries with --http1.1 --retry 1 on HTTP/2 resets/stalls (exit 18/28/35/52/55/56/92).
+//   - Actually retries with -k --http1.1 on TLS/CA errors (exit 35/51/60/77) when insecure != 1.
+//   - Falls back to wget (including --no-check-certificate on exit 5) when curl is unavailable.
 const mcFetchFileSh = `MC_LAST_DL_ERR=""
 mc_fetch_file() {
-  local u="$1" out="$2" cto="${3:-8}" mto="${4:-30}" insec="${5:-0}"
+  local u="$1" out="$2" cto="${3:-10}" mto="${4:-60}" insec="${5:-0}"
   MC_LAST_DL_ERR=""
   rm -f "$out" 2>/dev/null || true
   if command -v curl >/dev/null 2>&1; then
     local kflag="" rc=0 err=""
     [ "$insec" = "1" ] && kflag="-k"
-    err=$(curl -4 -fsSL $kflag --connect-timeout "$cto" --speed-limit 8192 --speed-time 6 --max-time "$mto" "$u" -o "$out" 2>&1) || rc=$?
-    if [ "$rc" -eq 0 ] && [ -s "$out" ]; then
-      return 0
-    fi
+    err=$(curl -4 -fsSL $kflag --connect-timeout "$cto" --speed-limit 1024 --speed-time 15 --max-time "$mto" "$u" -o "$out" 2>&1) || rc=$?
+    if [ "$rc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
     [ "$rc" -eq 0 ] && rc=1
     case "$rc" in
       6|7)
         rm -f "$out" 2>/dev/null || true
         rc=0
-        err=$(curl -fsSL $kflag --connect-timeout "$cto" --speed-limit 8192 --speed-time 6 --max-time "$mto" "$u" -o "$out" 2>&1) || rc=$?
-        if [ "$rc" -eq 0 ] && [ -s "$out" ]; then
-          return 0
-        fi
+        err=$(curl -fsSL $kflag --connect-timeout "$cto" --speed-limit 1024 --speed-time 15 --max-time "$mto" "$u" -o "$out" 2>&1) || rc=$?
+        if [ "$rc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
         [ "$rc" -eq 0 ] && rc=1
         ;;
     esac
+    case "$rc" in
+      18|28|35|52|55|56|92)
+        rm -f "$out" 2>/dev/null || true
+        rc=0
+        err=$(curl -fsSL $kflag --http1.1 --retry 1 --retry-delay 1 --connect-timeout "$cto" --speed-limit 1024 --speed-time 15 --max-time "$mto" "$u" -o "$out" 2>&1) || rc=$?
+        if [ "$rc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
+        [ "$rc" -eq 0 ] && rc=1
+        ;;
+    esac
+    if [ "$insec" != "1" ]; then
+      case "$rc" in
+        35|51|60|77)
+          rm -f "$out" 2>/dev/null || true
+          rc=0
+          err=$(curl -fsSL -k --http1.1 --connect-timeout "$cto" --speed-limit 1024 --speed-time 15 --max-time "$mto" "$u" -o "$out" 2>&1) || rc=$?
+          if [ "$rc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
+          [ "$rc" -eq 0 ] && rc=1
+          ;;
+      esac
+    fi
     MC_LAST_DL_ERR=$(printf '%s\n' "$err" | tr '\r\n' ' ' | sed -E 's/[[:space:]]+/ /g' | cut -c1-180)
     rm -f "$out" 2>/dev/null || true
     return "$rc"
@@ -132,7 +149,7 @@ mc_fetch_file() {
     local wrc=0 werr="" wk=""
     [ "$insec" = "1" ] && wk="--no-check-certificate"
     if command -v timeout >/dev/null 2>&1; then
-      werr=$(timeout "$mto" wget -4 --tries=1 --timeout="$cto" $wk -O "$out" "$u" 2>&1) || wrc=$?
+      werr=$(timeout "$mto" wget -4 --tries=2 --timeout="$cto" $wk -O "$out" "$u" 2>&1) || wrc=$?
       if [ "$wrc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
       [ "$wrc" -eq 0 ] && wrc=1
       rm -f "$out" 2>/dev/null || true
@@ -143,9 +160,17 @@ mc_fetch_file() {
           if [ "$wrc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
           [ "$wrc" -eq 0 ] && wrc=1
           ;;
+        5)
+          if [ "$insec" != "1" ]; then
+            wrc=0
+            werr=$(timeout "$mto" wget --no-check-certificate --tries=1 --timeout="$cto" -O "$out" "$u" 2>&1) || wrc=$?
+            if [ "$wrc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
+            [ "$wrc" -eq 0 ] && wrc=1
+          fi
+          ;;
       esac
     else
-      werr=$(wget --tries=1 --timeout="$cto" $wk -O "$out" "$u" 2>&1) || wrc=$?
+      werr=$(wget --tries=2 --timeout="$cto" $wk -O "$out" "$u" 2>&1) || wrc=$?
       if [ "$wrc" -eq 0 ] && [ -s "$out" ]; then return 0; fi
       [ "$wrc" -eq 0 ] && wrc=1
     fi
@@ -929,7 +954,7 @@ func (h *Handler) handleServerRebuildRecover(w http.ResponseWriter, r *http.Requ
 		altBlock := ""
 		if altURL != "" && altURL != dlURL {
 			altBlock = fmt.Sprintf(`if [ "$DL_OK" != "1" ]; then
-  if mc_fetch_file %s "$TMPD/bundle.tar.gz" 8 60 0 && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+  if mc_fetch_file %s "$TMPD/bundle.tar.gz" 10 150 0 && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
     DL_OK=1
   fi
 fi`, sshclient.ShQuote(altURL))
@@ -938,7 +963,7 @@ fi`, sshclient.ShQuote(altURL))
 TMPD=$(mktemp -d)
 trap 'rm -rf "$TMPD"' EXIT
 DL_OK=0
-if mc_fetch_file %s "$TMPD/bundle.tar.gz" 8 60 %s && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+if mc_fetch_file %s "$TMPD/bundle.tar.gz" 10 150 %s && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
   DL_OK=1
 fi
 %s
@@ -1170,7 +1195,7 @@ func (h *Handler) handleServerSetupRun(w http.ResponseWriter, r *http.Request) {
 if [ "$DL_OK" != "1" ]; then
   echo " Primary (%s) failed (${MC_LAST_DL_ERR:-error}) — trying GitHub fallback..."
   rm -f "$TMPD/bundle.tar.gz"
-  if mc_fetch_file %s "$TMPD/bundle.tar.gz" 8 60 0 && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+  if mc_fetch_file %s "$TMPD/bundle.tar.gz" 10 150 0 && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
     DL_OK=1
     USED_SRC="github"
   fi
@@ -1180,7 +1205,7 @@ fi`, srcLbl, sshclient.ShQuote(bundleGH))
 if [ "$DL_OK" != "1" ]; then
   echo " Primary (%s) failed (${MC_LAST_DL_ERR:-error}) — trying Iran Mirror fallback..."
   rm -f "$TMPD/bundle.tar.gz"
-  if mc_fetch_file %s "$TMPD/bundle.tar.gz" 8 60 0 && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+  if mc_fetch_file %s "$TMPD/bundle.tar.gz" 10 150 0 && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
     DL_OK=1
     USED_SRC="mirror"
   fi
@@ -1192,7 +1217,7 @@ fi`, srcLbl, sshclient.ShQuote(bundleIR))
 if [ "$DL_OK" != "1" ]; then
   echo " Remote sources failed (${MC_LAST_DL_ERR:-error}) — switching IMMEDIATELY to Master Server Cache..."
   rm -f "$TMPD/bundle.tar.gz"
-  if mc_fetch_file %s "$TMPD/bundle.tar.gz" 8 60 1 && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+  if mc_fetch_file %s "$TMPD/bundle.tar.gz" 10 150 1 && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
     DL_OK=1
     USED_SRC="master"
   fi
@@ -1228,7 +1253,7 @@ trap 'rm -rf "$TMPD"' EXIT
 DL_OK=0
 USED_SRC=%s
 echo "=== Downloading MControl Static Bundle from %s ==="
-if mc_fetch_file %s "$TMPD/bundle.tar.gz" 8 60 %s && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
+if mc_fetch_file %s "$TMPD/bundle.tar.gz" 10 150 %s && tar -tzf "$TMPD/bundle.tar.gz" >/dev/null 2>&1; then
   DL_OK=1
 fi
 %s
@@ -3035,7 +3060,7 @@ func (h *Handler) executeServerLiveSetupJob(srv *db.Server, job *ServerLiveSetup
 		inlineFb = fmt.Sprintf(`
 if [ "$DL_OK" != "1" ]; then
   rm -f "%s/bundle.tar.gz"
-  if mc_fetch_file %s "%s/bundle.tar.gz" 8 60 1 && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
+  if mc_fetch_file %s "%s/bundle.tar.gz" 10 150 1 && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
     DL_OK=1
     USED_SRC="master"
   fi
@@ -3048,7 +3073,7 @@ fi`, stageDir, sshclient.ShQuote(inlineMaster), stageDir, stageDir)
 		altFb = fmt.Sprintf(`
 if [ "$DL_OK" != "1" ]; then
   rm -f "%s/bundle.tar.gz"
-  if mc_fetch_file %s "%s/bundle.tar.gz" 8 60 0 && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
+  if mc_fetch_file %s "%s/bundle.tar.gz" 10 150 0 && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
     DL_OK=1
     USED_SRC="github"
   fi
@@ -3057,7 +3082,7 @@ fi`, stageDir, sshclient.ShQuote(bundleGH), stageDir, stageDir)
 		altFb = fmt.Sprintf(`
 if [ "$DL_OK" != "1" ]; then
   rm -f "%s/bundle.tar.gz"
-  if mc_fetch_file %s "%s/bundle.tar.gz" 8 60 0 && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
+  if mc_fetch_file %s "%s/bundle.tar.gz" 10 150 0 && tar -tzf "%s/bundle.tar.gz" >/dev/null 2>&1; then
     DL_OK=1
     USED_SRC="mirror"
   fi
@@ -3067,7 +3092,7 @@ fi`, stageDir, sshclient.ShQuote(bundleIR), stageDir, stageDir)
 	dlCmd := mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
 DL_OK=0
 USED_SRC=%[2]s
-if mc_fetch_file %[4]s "%[1]s/bundle.tar.gz" 8 60 %[3]s && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1; then
+if mc_fetch_file %[4]s "%[1]s/bundle.tar.gz" 10 150 %[3]s && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1; then
   DL_OK=1
 fi
 %[6]s
@@ -3081,7 +3106,7 @@ tar -xzf "%[1]s/bundle.tar.gz" -C "%[1]s" || exit 42
 echo "USED_SRC=$USED_SRC"
 `, stageDir, sshclient.ShQuote(src), priInsec, sshclient.ShQuote(dlURL), inlineFb, altFb)
 
-	dlRes := h.runOnServer(srv, dlCmd, 150*time.Second)
+	dlRes := h.runOnServer(srv, dlCmd, 240*time.Second)
 	usedSrc := src
 	if strings.Contains(dlRes.Output, "USED_SRC=master") {
 		usedSrc = "master"
@@ -3101,9 +3126,9 @@ echo "USED_SRC=$USED_SRC"
 		if cerr := h.ensureCachedFileEx(action == "fresh", "bundle/"+archBundleFile, bundleGH, bundleIR); cerr == nil {
 			masterURL := h.masterDistBaseURL(h.createDistToken()) + "/bundle/" + archBundleFile
 			fbCmd := mcArchSelfHealSh + mcFetchFileSh + fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
-mc_fetch_file %[2]s "%[1]s/bundle.tar.gz" 8 60 1 && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1 && tar -xzf "%[1]s/bundle.tar.gz" -C "%[1]s" && [ -d "%[1]s/bin" ] && echo "USED_SRC=master"
+mc_fetch_file %[2]s "%[1]s/bundle.tar.gz" 10 150 1 && tar -tzf "%[1]s/bundle.tar.gz" >/dev/null 2>&1 && tar -xzf "%[1]s/bundle.tar.gz" -C "%[1]s" && [ -d "%[1]s/bin" ] && echo "USED_SRC=master"
 `, stageDir, sshclient.ShQuote(masterURL))
-			dlRes = h.runOnServer(srv, fbCmd, 90*time.Second)
+			dlRes = h.runOnServer(srv, fbCmd, 180*time.Second)
 			usedSrc = "master"
 			if dlRes.Err != nil {
 				updateJob(func(j *ServerLiveSetupJob) {
@@ -3306,7 +3331,7 @@ fi`, sshclient.ShQuote(ghStandalone), mirrorListStr)
 			if masterSingleURL != "" {
 				fallbackSingle = fmt.Sprintf(`if [ ! -s "$SRC" ]; then mc_fetch_file %s "$SRC" 8 25 1 || rm -f "$SRC"; fi`, sshclient.ShQuote(masterSingleURL))
 			}
-			if sp.Bin == "wattun" || sp.Bin == "backpack" || sp.Bin == "eztunnel" || sp.Bin == "bh" || sp.Bin == "xray" || sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" {
+			if sp.Bin == "wattun" || sp.Bin == "backpack" || sp.Bin == "eztunnel" || sp.Bin == "paqet" || sp.Bin == "bh" || sp.Bin == "xray" || sp.Bin == "curl" || sp.Bin == "unzip" || sp.Bin == "rathole" {
 				ghStandalone := "https://github.com/htzserv/MControl/releases/download/bundle-latest/" + sp.Bin + "-linux-" + srvArch
 				irStandalone := ""
 				if irBase != "" {
@@ -3344,12 +3369,24 @@ fi`, sshclient.ShQuote(bpTar))
 					fallbackSingle += fmt.Sprintf(`
 if [ ! -s "$SRC" ] || ! mc_elf_arch_ok "$SRC"; then
   _EZD=$(mktemp -d)
-  if mc_fetch_file %s "$_EZD/ez.tgz" 8 40 0 && tar -xzf "$_EZD/ez.tgz" -C "$_EZD" 2>/dev/null; then
+  if mc_fetch_file %s "$_EZD/ez.tgz" 10 60 0 && tar -xzf "$_EZD/ez.tgz" -C "$_EZD" 2>/dev/null; then
     _EB=$(find "$_EZD" -maxdepth 4 -type f -name 'eztunnel' | head -n1)
     [ -n "$_EB" ] && mc_elf_arch_ok "$_EB" && cp -f "$_EB" "$SRC"
   fi
   rm -rf "$_EZD"
 fi`, sshclient.ShQuote(ezTar))
+				} else if sp.Bin == "paqet" {
+					pqApi := "https://api.github.com/repos/behzadea12/Paqet-Tunnel-Manager/releases/latest"
+					fallbackSingle += fmt.Sprintf(`
+if [ ! -s "$SRC" ] || ! mc_elf_arch_ok "$SRC"; then
+  _PQD=$(mktemp -d)
+  _PQU=$(curl -fsSL --connect-timeout 10 --max-time 15 %s 2>/dev/null | grep -oE 'https://[^"]+paqet-linux-%s[^"]*\.tar\.gz' | head -n1 || true)
+  if [ -n "$_PQU" ] && mc_fetch_file "$_PQU" "$_PQD/pq.tgz" 10 60 0 && tar -xzf "$_PQD/pq.tgz" -C "$_PQD" 2>/dev/null; then
+    _PB=$(find "$_PQD" -maxdepth 3 -type f -name 'paqet*' ! -name '*.tar.gz' ! -name '*.tgz' ! -name 'SHA256SUMS*' | head -n1)
+    [ -n "$_PB" ] && mc_elf_arch_ok "$_PB" && cp -f "$_PB" "$SRC"
+  fi
+  rm -rf "$_PQD"
+fi`, sshclient.ShQuote(pqApi), srvArch)
 				}
 			}
 		}
@@ -3474,6 +3511,8 @@ fi`, sp.Bin)
 			verExtract = `raw=$(timeout 2 "$TARGET" -v 2>&1 || timeout 2 "$TARGET" --version 2>&1 || true)`
 		case "xray":
 			verExtract = `raw=$(timeout 2 "$TARGET" version 2>&1 | head -n 2 || true)`
+		case "paqet":
+			verExtract = `raw=$(timeout 2 "$TARGET" version 2>&1 | grep -i '^Version:' | head -n 1 || timeout 2 "$TARGET" version 2>&1 | head -n 2 || true)`
 		case "rathole":
 			verExtract = `raw=$(timeout 2 "$TARGET" --version 2>&1 || timeout 2 "$TARGET" -V 2>&1 || true)
 rv=$(printf '%s\n' "$raw" | grep -iE 'Build[[:space:]]+Version|Package[[:space:]]+Version|Semver' | head -n 1 || true)
@@ -3551,6 +3590,7 @@ if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
   case "%[2]s" in
     bh|backhaul) EXEC_OUT=$(timeout 2 "$TARGET" -v 2>&1); EXEC_RC=$? ;;
     xray)        EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$? ;;
+    paqet)       EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$? ;;
     speedtest)   EXEC_OUT=$(timeout 2 "$TARGET" --accept-license --accept-gdpr --version 2>&1); EXEC_RC=$? ;;
     unzip)       EXEC_OUT=$(timeout 2 "$TARGET" -v 2>&1); EXEC_RC=$? ;;
     gost)        EXEC_OUT=$(timeout 2 "$TARGET" -V 2>&1); EXEC_RC=$? ;;

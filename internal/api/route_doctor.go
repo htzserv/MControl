@@ -100,9 +100,9 @@ func (h *Handler) handleTunnelRouteProfile(w http.ResponseWriter, r *http.Reques
 	hasFrV6 := strings.Contains(frV6, ":") && !strings.HasPrefix(strings.ToLower(frV6), "fe80:") && net.ParseIP(frV6) != nil
 
 	var p4IF, p4FI, p6IF, p6FI SmartPingStat
-	var tcpDirectOK, tcpRevOK, udpOK, tlsSNIOK, kernelOK bool
-	var tcpDirectMs, tcpRevMs int
-	var udpDetail, tlsDetail, kernelDetail string
+	var tcpDirectOK, tcpRevOK, udpOK, greOK, tlsSNIOK, kernelOK bool
+	var tcpDirectMs, tcpRevMs, greMs int
+	var udpDetail, greDetail, tlsDetail, kernelDetail string
 
 	var wg sync.WaitGroup
 	if hasFrV4 {
@@ -131,43 +131,55 @@ func (h *Handler) handleTunnelRouteProfile(w http.ResponseWriter, r *http.Reques
 		irSSHPort = 22
 	}
 
-	// Probe 1 (Iran -> Foreign): Ephemeral firewall-opened TCP + UDP responder on Foreign,
-	// plus TLS/SNI and Kernel IPsec readiness checks on Iran (no false negatives when SSH is IP-restricted
-	// or firewall policy is INPUT DROP!).
+	// Probe 1 (Iran -> Foreign): Ephemeral firewall-opened TCP + UDP responder + raw GRE (proto 47) echo on Foreign,
+	// plus TLS/SNI handshake and Kernel module readiness checks on Iran.
 	if hasFrV4 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			base := int(time.Now().UnixNano()%900)
+			base := int(time.Now().UnixNano() % 900)
 			frProbePort := 54800 + base
 			tag := fmt.Sprintf("mc_rp_f_%d", frProbePort)
+			greToken := fmt.Sprintf("MCGRE%04d", base)
 
-			// Spin up 9.0s dual TCP+UDP echo responder on Foreign with temporary iptables ACCEPT + cleanup trap
+			// Spin up 9.0s dual TCP+UDP+GRE(47) echo responder on Foreign with temporary iptables ACCEPT + cleanup trap
 			frCmd := fmt.Sprintf(`(
   ( flock -w 5 200 2>/dev/null || true
     iptables -w 5 -I INPUT 1 -p tcp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
     iptables -w 5 -I INPUT 1 -p udp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+    iptables -w 5 -I INPUT 1 -p 47 -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
   ) 200>/run/mc-pt-ipt.lock
   cleanup() {
     ( flock -w 5 200 2>/dev/null || true
       iptables -w 5 -D INPUT -p tcp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
       iptables -w 5 -D INPUT -p udp --dport %[1]d -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
+      iptables -w 5 -D INPUT -p 47 -m comment --comment %[2]s -j ACCEPT 2>/dev/null || true
     ) 200>/run/mc-pt-ipt.lock
   }
   trap cleanup EXIT
   if command -v python3 >/dev/null 2>&1; then
     python3 -c '
 import socket, select, time
+tok = b"%[3]s"
+pong = b"ACK_" + tok
 end = time.time() + 9.0
+socks = []
 st = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 st.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 su = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 su.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+sg = None
 try:
-    st.bind(("0.0.0.0", %[1]d)); st.listen(4); st.setblocking(False)
-    su.bind(("0.0.0.0", %[1]d)); su.setblocking(False)
+    st.bind(("0.0.0.0", %[1]d)); st.listen(4); st.setblocking(False); socks.append(st)
+    su.bind(("0.0.0.0", %[1]d)); su.setblocking(False); socks.append(su)
+    try:
+        sg = socket.socket(socket.AF_INET, socket.SOCK_RAW, 47)
+        sg.setblocking(False)
+        socks.append(sg)
+    except Exception:
+        sg = None
     while time.time() < end:
-        r, _, _ = select.select([st, su], [], [], 0.4)
+        r, _, _ = select.select(socks, [], [], 0.35)
         for s in r:
             if s is st:
                 try:
@@ -176,31 +188,42 @@ try:
                     c.close()
                 except Exception:
                     pass
-            else:
+            elif s is su:
                 try:
                     d, a = su.recvfrom(64)
                     su.sendto(b"MC_UDP_PONG", a)
                 except Exception:
                     pass
+            elif sg is not None and s is sg:
+                try:
+                    d, a = sg.recvfrom(512)
+                    if tok in d and pong not in d:
+                        sg.sendto(pong, (a[0], 0))
+                except Exception:
+                    pass
 except Exception:
     pass
 finally:
-    st.close(); su.close()
+    for s in socks:
+        try: s.close()
+        except Exception: pass
 ' >/dev/null 2>&1
   fi
 ) </dev/null >/dev/null 2>&1 &
-echo STARTED`, frProbePort, tag)
+echo STARTED`, frProbePort, tag, greToken)
 			_ = h.runOnServer(foreign, frCmd, 5*time.Second)
-			time.Sleep(220 * time.Millisecond)
+			time.Sleep(240 * time.Millisecond)
 
 			irCmd := fmt.Sprintf(`
 HOST=%[1]s
 PPORT=%[2]d
 SSHPORT=%[3]d
+GRETOK=%[4]s
 if command -v python3 >/dev/null 2>&1; then
-  python3 - "$HOST" "$PPORT" "$SSHPORT" <<'PY'
+  python3 - "$HOST" "$PPORT" "$SSHPORT" "$GRETOK" <<'PY'
 import socket, sys, time
-host, pport, sshp = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+host, pport, sshp, tok = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4].encode()
+pong = b"ACK_" + tok
 udp_ok = False
 udp_ms = 0
 su = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -218,6 +241,34 @@ for _ in range(2):
         pass
 su.close()
 print(f"UDP_OK:{udp_ms}" if udp_ok else "UDP_FAIL")
+
+gre_res = "GRE_SKIP"
+try:
+    sg = socket.socket(socket.AF_INET, socket.SOCK_RAW, 47)
+    sg.settimeout(1.0)
+    t0 = time.time()
+    for _ in range(2):
+        try:
+            sg.sendto(b"\x00\x00\x08\x00" + tok, (host, 0))
+            deadline = time.time() + 1.0
+            while time.time() < deadline:
+                d, _ = sg.recvfrom(512)
+                if pong in d:
+                    gre_res = f"GRE_OK:{int((time.time() - t0) * 1000)}"
+                    break
+            if gre_res.startswith("GRE_OK:"):
+                break
+        except socket.timeout:
+            pass
+    if not gre_res.startswith("GRE_OK:"):
+        gre_res = "GRE_FAIL"
+    sg.close()
+except PermissionError:
+    gre_res = "GRE_SKIP"
+except Exception:
+    gre_res = "GRE_FAIL"
+print(gre_res)
+
 tcp_ok = False
 tcp_ms = 0
 for port in (pport, sshp):
@@ -243,22 +294,27 @@ else
     echo "TCP_FAIL:0"
   fi
   echo "UDP_SKIP"
+  echo "GRE_SKIP"
 fi
 if command -v curl >/dev/null 2>&1; then
-  if curl -sI --connect-timeout 2 --max-time 3 https://updates.cdn-apple.com >/dev/null 2>&1 || curl -sI --connect-timeout 2 --max-time 3 https://www.cloudflare.com >/dev/null 2>&1; then
-    echo "TLS_OK"
+  hc=$(curl -s -o /dev/null -w '%%{http_code}' --connect-timeout 2 --max-time 3 https://www.cloudflare.com 2>/dev/null || true)
+  if [ -z "$hc" ] || [ "$hc" = "000" ]; then
+    hc=$(curl -s -o /dev/null -w '%%{http_code}' --connect-timeout 2 --max-time 3 https://updates.cdn-apple.com 2>/dev/null || true)
+  fi
+  if [ -n "$hc" ] && [ "$hc" != "000" ]; then
+    echo "TLS_OK:$hc"
   else
     echo "TLS_RESTRICTED"
   fi
 else
   echo "TLS_UNKNOWN"
 fi
-if (modprobe -n ipip 2>/dev/null || [ -d /sys/module/ipip ] || [ -d /sys/module/ip_gre ]) && (modprobe -n xfrm_user 2>/dev/null || [ -d /sys/module/xfrm_user ]); then
+if (modprobe -n ip_gre 2>/dev/null || [ -d /sys/module/ip_gre ]) && (modprobe -n vxlan 2>/dev/null || [ -d /sys/module/vxlan ]) && (modprobe -n xfrm_user 2>/dev/null || [ -d /sys/module/xfrm_user ]); then
   echo "KERNEL_OK"
 else
   echo "KERNEL_LIMITED"
 fi
-`, sshclient.ShQuote(frV4), frProbePort, frSSHPort)
+`, sshclient.ShQuote(frV4), frProbePort, frSSHPort, sshclient.ShQuote(greToken))
 			res := h.runOnServer(iran, irCmd, 15*time.Second)
 			for _, ln := range strings.Split(res.Output, "\n") {
 				ln = strings.TrimSpace(ln)
@@ -268,24 +324,36 @@ fi
 					tcpDirectMs, _ = strconv.Atoi(strings.TrimPrefix(ln, "TCP_OK:"))
 				case strings.HasPrefix(ln, "UDP_OK:"):
 					udpOK = true
-					udpDetail = "UDP passes (" + strings.TrimPrefix(ln, "UDP_OK:") + "ms)"
+					udpDetail = "OK (" + strings.TrimPrefix(ln, "UDP_OK:") + "ms)"
 				case ln == "UDP_FAIL":
 					udpOK = false
-					udpDetail = "UDP blocked/filtered"
+					udpDetail = "Blocked / filtered"
 				case ln == "UDP_SKIP":
-					udpDetail = "UDP probe skipped"
+					udpDetail = "Skipped"
+				case strings.HasPrefix(ln, "GRE_OK:"):
+					greOK = true
+					greMs, _ = strconv.Atoi(strings.TrimPrefix(ln, "GRE_OK:"))
+					greDetail = fmt.Sprintf("OK (%dms)", greMs)
+				case ln == "GRE_FAIL":
+					greOK = false
+					greDetail = "Proto 47 blocked / dropped"
+				case ln == "GRE_SKIP":
+					greDetail = "Skipped"
+				case strings.HasPrefix(ln, "TLS_OK:"):
+					tlsSNIOK = true
+					tlsDetail = "OK (HTTP " + strings.TrimPrefix(ln, "TLS_OK:") + ")"
 				case ln == "TLS_OK":
 					tlsSNIOK = true
-					tlsDetail = "Clean TLS/SNI pass"
+					tlsDetail = "OK"
 				case ln == "TLS_RESTRICTED":
 					tlsSNIOK = false
-					tlsDetail = "SNI/TLS filtered — use Fragment + Stealth"
+					tlsDetail = "Filtered / reset"
 				case ln == "KERNEL_OK":
 					kernelOK = true
-					kernelDetail = "IPIP/GRE + XFRM IPsec ready"
+					kernelDetail = "GRE / VXLAN / XFRM installed"
 				case ln == "KERNEL_LIMITED":
 					kernelOK = false
-					kernelDetail = "Kernel modules restricted"
+					kernelDetail = "Modules missing"
 				}
 			}
 		}()
@@ -392,30 +460,40 @@ fi
 	checks := []routeProbeCheck{
 		{
 			Key: "tcp_direct", LabelEN: "Direct TCP", LabelFA: "TCP مستقیم",
-			OK: tcpDirectOK, Status: map[bool]string{true: "ok", false: "warn"}[tcpDirectOK],
+			OK: tcpDirectOK, Status: map[bool]string{true: "ok", false: "fail"}[tcpDirectOK],
 			Detail: func() string {
 				if tcpDirectOK {
 					return fmt.Sprintf("OK (%dms)", tcpDirectMs)
 				}
-				return "Blocked / Slow"
+				return "Blocked"
 			}(),
 		},
 		{
 			Key: "tcp_rev", LabelEN: "Reverse TCP", LabelFA: "TCP معکوس",
-			OK: tcpRevOK, Status: map[bool]string{true: "ok", false: "warn"}[tcpRevOK],
+			OK: tcpRevOK, Status: map[bool]string{true: "ok", false: "fail"}[tcpRevOK],
 			Detail: func() string {
 				if tcpRevOK {
 					return fmt.Sprintf("OK (%dms)", tcpRevMs)
 				}
-				return "Blocked / Closed"
+				return "Blocked"
 			}(),
 		},
 		{
-			Key: "udp", LabelEN: "UDP Path", LabelFA: "مسیر UDP",
+			Key: "udp", LabelEN: "UDP", LabelFA: "مسیر UDP",
 			OK: udpOK, Status: map[bool]string{true: "ok", false: "warn"}[udpOK],
 			Detail: func() string {
 				if udpDetail != "" {
 					return udpDetail
+				}
+				return "Unavailable"
+			}(),
+		},
+		{
+			Key: "gre", LabelEN: "GRE (Proto 47)", LabelFA: "GRE (پروتکل ۴۷)",
+			OK: greOK, Status: map[bool]string{true: "ok", false: "warn"}[greOK],
+			Detail: func() string {
+				if greDetail != "" {
+					return greDetail
 				}
 				return "Unavailable"
 			}(),
@@ -430,33 +508,17 @@ fi
 				return "Unknown"
 			}(),
 		},
-	}
-	if hasIrV6 && hasFrV6 {
-		checks = append(checks, routeProbeCheck{
-			Key: "ipv6", LabelEN: "IPv6 Path", LabelFA: "مسیر IPv6",
-			OK: v6OK, Status: map[bool]string{true: "ok", false: "warn"}[v6OK],
+		{
+			Key: "kernel", LabelEN: "Kernel Modules", LabelFA: "ماژول‌های کرنل",
+			OK: kernelOK, Status: map[bool]string{true: "ok", false: "warn"}[kernelOK],
 			Detail: func() string {
-				if v6OK {
-					ms := p6IF.Ms
-					if ms <= 0 {
-						ms = p6FI.Ms
-					}
-					return fmt.Sprintf("Clean (%.0fms)", ms)
+				if kernelDetail != "" {
+					return kernelDetail
 				}
-				return "ICMPv6 blocked/down"
+				return "Not verified"
 			}(),
-		})
+		},
 	}
-	checks = append(checks, routeProbeCheck{
-		Key: "kernel", LabelEN: "Kernel IPsec", LabelFA: "کرنل IPsec",
-		OK: kernelOK, Status: map[bool]string{true: "ok", false: "warn"}[kernelOK],
-		Detail: func() string {
-			if kernelDetail != "" {
-				return kernelDetail
-			}
-			return "Not verified"
-		}(),
-	})
 
 	bestIPMode := "v4"
 	if v6OK && (!v4OK || (p6IF.OK && p4IF.OK && p6IF.Ms > 0 && p6IF.Ms+5 < p4IF.Ms)) {
@@ -472,43 +534,80 @@ fi
 		})
 	}
 
-	var diagEN, diagFA string
+	var diagEN, diagFA, verdictStatus, headlineEN, headlineFA string
 	if !tcpDirectOK && !tcpRevOK && !udpOK {
-		diagEN = "Severe restriction detected (TCP & UDP probes failed) — try Reverse uTLS HTTP/2 gRPC, WebSocket, or X25519 MStealth-Rev."
-		diagFA = "محدودیت شدید تشخیص داده شد (تست‌های TCP و UDP ناموفق) — از MGRPC-Rev، MWS-Rev یا MStealth-Rev استفاده کنید."
-		addRec("mpulse_rev", "pulse-grpc-rev", bestIPMode, "chrome", true, "MGRPC-Rev (HTTP/2 + uTLS)", "Reverse CDN-compatible bypass under heavy filtering", "عبور معکوس HTTP/2 + uTLS و سازگار با CDN", 92)
-		addRec("mpulse_rev", "pulse-ws-rev", bestIPMode, "chrome", true, "MWS-Rev (WebSocket + uTLS)", "Reverse RFC 6455 WebSocket over uTLS", "عبور معکوس WebSocket با اثرانگشت واقعی uTLS", 86)
-		addRec("mpulse_rev", "pulse-stealth-rev", bestIPMode, "chrome", false, "MStealth-Rev (X25519 Zero-TLS)", "Zero TLS signature, reverse ephemeral X25519 AEAD stream", "بدون هیچ اثرانگشت TLS با کلید موقت معکوس X25519", 82)
+		verdictStatus = "blocked"
+		headlineEN = "Heavy filtering — TCP & UDP failed"
+		headlineFA = "محدودیت شدید — TCP و UDP بسته است"
+		diagEN = "Try Reverse uTLS HTTP/2 gRPC, WebSocket, or X25519 MStealth-Rev."
+		diagFA = "از MGRPC-Rev، MWS-Rev یا MStealth-Rev استفاده کنید."
+		addRec("mpulse_rev", "pulse-grpc-rev", bestIPMode, "chrome", true, "MGRPC-Rev (HTTP/2 + uTLS)", "Reverse CDN-friendly bypass under heavy filtering", "عبور معکوس HTTP/2 + uTLS سازگار با CDN", 92)
+		addRec("mpulse_rev", "pulse-ws-rev", bestIPMode, "chrome", true, "MWS-Rev (WebSocket + uTLS)", "Reverse RFC 6455 WebSocket over real uTLS", "عبور معکوس WebSocket با اثرانگشت واقعی uTLS", 86)
+		addRec("mpulse_rev", "pulse-stealth-rev", bestIPMode, "chrome", false, "MStealth-Rev (X25519)", "Zero TLS signature, ephemeral X25519 AEAD stream", "بدون هیچ اثرانگشت TLS با کلید موقت X25519", 82)
 	} else if !tlsSNIOK {
-		diagEN = "SNI / TLS inspection detected — use Multi-Chunk SNI Fragmentation or zero-fingerprint MStealth-Rev."
-		diagFA = "حساسیت روی SNI / TLS شناسایی شد — شکستن چندتکه‌ای SNI یا MStealth معکوس بدون هدر TLS پیشنهاد می‌شود."
-		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", true, "MReality (SNI Frag + Chrome)", "Browser ClientHello + Multi-Chunk SNI split + fallback", "اثرانگشت مرورگر + شکستن چندتکه‌ای SNI + فالبک واقعی", 96)
-		addRec("mpulse_rev", "pulse-stealth-rev", bestIPMode, "chrome", false, "MStealth-Rev (X25519 Zero-TLS)", "Zero TLS signature, reverse ephemeral X25519 AEAD stream", "بدون هیچ اثرانگشت TLS با کلید موقت معکوس X25519", 93)
-		addRec("mpulse_rev", "pulse-realitymux", bestIPMode, "firefox", true, "MReality-MUX (QoS + Frag)", "Multi-lane stealth with 3-tier anti-bufferbloat QoS", "چندلاین ضد-DPI با صف اولویت‌بندی QoS و ضد-لگ", 90)
+		verdictStatus = "limited"
+		headlineEN = "TLS/SNI filtered — use Stealth or Fragment"
+		headlineFA = "حساسیت روی TLS/SNI — از Stealth یا Fragment استفاده کنید"
+		diagEN = "Enable SNI Fragmentation on MReality or use zero-TLS MStealth-Rev."
+		diagFA = "تکه‌سازی SNI را روی MReality فعال کنید یا MStealth-Rev بزنید."
+		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", true, "MReality (SNI Frag)", "TLS mimic + Multi-Chunk SNI split + fallback", "شبیه‌سازی TLS + شکستن SNI + فالبک", 96)
+		addRec("mpulse_rev", "pulse-stealth-rev", bestIPMode, "chrome", false, "MStealth-Rev (X25519)", "Zero TLS signature, reverse ephemeral X25519 AEAD", "بدون هیچ اثرانگشت TLS با کلید موقت X25519", 93)
+		addRec("mpulse_rev", "pulse-realitymux", bestIPMode, "firefox", true, "MReality-MUX (QoS + Frag)", "Multi-lane stealth with 3-tier anti-bufferbloat QoS", "چندلاین ضد-DPI با اولویت‌بندی QoS", 90)
+	} else if udpOK && !lossHigh && greOK && kernelOK && tcpDirectOK {
+		verdictStatus = "good"
+		headlineEN = "All paths open — GRE Direct ready"
+		headlineFA = "همه مسیرها باز است — MGRE مستقیم آماده است"
+		diagEN = "TCP, UDP & real GRE (proto 47) all passed with low packet loss."
+		diagFA = "TCP، UDP و GRE واقعی (پروتکل ۴۷) همگی با اتلاف کم باز هستند."
+		addRec("mpulse_direct", "pulse-l3", bestIPMode, "chrome", false, "MGRE Direct (GRE · 8-vIP)", "Direct kernel GRE overlay with 8 virtual IPs", "تانل کرنلی GRE با ۸ آی‌پی مجازی و سرعت خط", 98)
+		addRec("mpulse_direct", "pulse-mesh", bestIPMode, "chrome", false, "MXLAN Direct (VXLAN · 8-vIP)", "UDP-based kernel VXLAN overlay (NAT-safe)", "تانل کرنلی VXLAN روی UDP (سازگار با NAT)", 96)
+		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (TLS Mimic + BBR)", "High speed + strong anti-DPI protection", "سرعت بسیار بالا و مقاومت عالی", 95)
 	} else if udpOK && !lossHigh && kernelOK && tcpDirectOK {
-		diagEN = "Clean, low-loss path (TCP + UDP + Kernel IPsec open) — maximum line-rate speed available."
-		diagFA = "مسیر کاملاً سالم و کم‌اتلاف (TCP + UDP + کرنل IPsec باز) — حداکثر سرعت واقعی خط در دسترس است."
-		addRec("mpulse_direct", "pulse-l3", bestIPMode, "chrome", false, "MGRE Direct (Kernel GRE · 8-vIP)", "Direct kernel GRE overlay with 8 virtual IPs & full NIC speed", "تانل کرنلی GRE با ۸ آی‌پی مجازی و سرعت بالای خط", 98)
-		addRec("mpulse_direct", "pulse-mesh", bestIPMode, "chrome", false, "MXLAN Direct (Kernel VXLAN · 8-vIP)", "UDP-based kernel VXLAN overlay (passes even when proto 47 is blocked)", "تانل کرنلی VXLAN مبتنی بر UDP (سازگار با NAT و مسیرهای محدود)", 96)
-		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (TLS 1.3 + BBR)", "High speed + strong anti-DPI protection", "سرعت بسیار بالا در کنار مقاومت عالی ضد-فیلترینگ", 95)
+		verdictStatus = "good"
+		headlineEN = "UDP open, GRE blocked — use MXLAN or MReality"
+		headlineFA = "UDP باز است، GRE بسته — MXLAN یا MReality بزنید"
+		diagEN = "Protocol 47 (GRE) did not reply; VXLAN over UDP passes cleanly."
+		diagFA = "پروتکل ۴۷ (GRE) پاسخ نداد؛ VXLAN روی UDP یا MReality انتخاب بهتری است."
+		addRec("mpulse_direct", "pulse-mesh", bestIPMode, "chrome", false, "MXLAN Direct (VXLAN · 8-vIP)", "UDP-based kernel VXLAN bypasses GRE block", "عبور از مسدودسازی GRE با VXLAN روی UDP", 97)
+		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (TLS Mimic + BBR)", "High speed reverse TCP with BBR", "سرعت بالا و پایدار روی TCP با BBR", 95)
+		addRec("mpulse_rev", "udpsmux", bestIPMode, "chrome", false, "MUDPSMux (KCP + FEC)", "Real kcp-go + smux v2 + FEC 10+3 + padding", "مبتنی بر kcp-go واقعی + smux v2 + FEC", 92)
 	} else if lossHigh && udpOK {
-		diagEN = "Packet loss detected on path — FEC-protected UDP/KCP or Multi-Lane MUX with Interactive QoS recommended."
-		diagFA = "پکت‌لاس روی مسیر مشاهده شد — پروتکل‌های دارای FEC یا MUX چندلاین با QoS پیشنهاد می‌شود."
-		addRec("mpulse_rev", "udpsmux", bestIPMode, "chrome", false, "MUDPSMux (KCP + FEC + Pad)", "Rebuilds lost packets immediately via Reed-Solomon FEC", "ترمیم لحظه‌ای پکت‌لاس با Reed-Solomon FEC", 95)
-		addRec("mpulse_rev", "pulse-realitymux", bestIPMode, "chrome", false, "MReality-MUX (3-Tier QoS)", "Interactive QoS keeps ping flat under congestion", "صف اولویت QoS برای حفظ پینگ پایدار زیر شلوغی", 92)
-		addRec("mpulse_direct", "pulse-mesh", bestIPMode, "chrome", false, "MXLAN Direct (VXLAN · 8-vIP)", "UDP-based kernel VXLAN overlay with 8 virtual IPs", "تانل کرنلی VXLAN مبتنی بر UDP با ۸ آی‌پی مجازی", 88)
+		verdictStatus = "limited"
+		headlineEN = "Packet loss detected — use FEC / QoS"
+		headlineFA = "پکت‌لاس بالاست — از FEC یا MUX با QoS استفاده کنید"
+		diagEN = "High RTT loss detected; FEC recovery keeps streams smooth."
+		diagFA = "اتلاف بسته روی مسیر وجود دارد؛ ترمیم FEC یا صف QoS پیشنهاد می‌شود."
+		addRec("mpulse_rev", "udpsmux", bestIPMode, "chrome", false, "MUDPSMux (KCP + FEC + Pad)", "Real kcp-go + Reed-Solomon FEC repairs lost packets", "ترمیم لحظه‌ای پکت‌لاس با kcp-go و FEC", 95)
+		addRec("mpulse_rev", "pulse-realitymux", bestIPMode, "chrome", false, "MReality-MUX (3-Tier QoS)", "Interactive QoS keeps ping flat under congestion", "صف اولویت QoS برای پینگ ثابت", 92)
+		addRec("mpulse_direct", "pulse-mesh", bestIPMode, "chrome", false, "MXLAN Direct (VXLAN · 8-vIP)", "UDP-based kernel VXLAN overlay", "تانل کرنلی VXLAN روی UDP", 88)
 	} else if tcpRevOK && !tcpDirectOK {
-		diagEN = "Direct Iran→Foreign TCP restricted, Reverse Foreign→Iran path is clean — use Reverse MPulse."
-		diagFA = "مسیر مستقیم ایران به خارج محدود است ولی مسیر معکوس سالم است — از MPulse Reverse استفاده کنید."
-		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (Reverse Stealth)", "Foreign dials Iran with browser fingerprint + fallback", "اتصال معکوس خارج به ایران با اثرانگشت مرورگر + فالبک واقعی", 96)
-		addRec("mpulse_rev", "pulse-xhttpsmux", bestIPMode, "chrome", false, "MXHTTPS-MUX (Reverse QoS)", "Reverse HTTPS stream with Interactive QoS & Hitless Rekey", "استریم معکوس HTTPS با اولویت‌بندی QoS و Rekey بدون قطعی", 93)
-		addRec("mpulse_rev", "pulse-xhttps", bestIPMode, "firefox", false, "MXHTTPS (Reverse Pool)", "High-throughput pre-warmed reverse pool", "استخر معکوس پرسرعت با کمترین تاخیر", 90)
+		verdictStatus = "limited"
+		headlineEN = "Direct TCP blocked — use Reverse MPulse"
+		headlineFA = "TCP مستقیم بسته است — از MPulse Reverse استفاده کنید"
+		diagEN = "Foreign → Iran TCP works cleanly; reverse tunnels bypass direct blocks."
+		diagFA = "مسیر خارج به ایران باز است؛ تانل‌های معکوس انتخاب درست هستند."
+		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (Reverse TLS Mimic)", "Foreign dials Iran with fallback resistance", "اتصال معکوس خارج به ایران با فالبک", 96)
+		addRec("mpulse_rev", "pulse-xhttpsmux", bestIPMode, "chrome", false, "MXHTTPS-MUX (Reverse QoS)", "Reverse HTTPS stream with QoS & Hitless Rekey", "استریم معکوس HTTPS با QoS و Rekey", 93)
+		addRec("mpulse_rev", "pulse-xhttps", bestIPMode, "firefox", false, "MXHTTPS (Reverse Pool)", "Pre-warmed high-throughput reverse pool", "استخر معکوس پرسرعت", 90)
 	} else {
-		diagEN = "TCP path is healthy (UDP restricted) — use MReality, MXHTTPS, or MGRE for peak speed & stealth."
-		diagFA = "مسیر TCP سالم است (UDP محدود) — برای حداکثر سرعت و پایداری از MReality، MXHTTPS یا MGRE استفاده کنید."
-		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (TLS 1.3 + Chrome uTLS)", "Top balance of line-rate speed & anti-DPI stealth", "بهترین تعادل سرعت بالا و مقاومت ضد-DPI", 96)
-		addRec("mpulse_rev", "pulse-xhttps", bestIPMode, "chrome", false, "MXHTTPS (Reverse Zero-Copy)", "High-throughput reverse HTTPS stream with BBR", "استریم معکوس پرسرعت HTTPS با BBR", 94)
-		addRec("mpulse_direct", "pulse-l3", bestIPMode, "chrome", false, "MGRE Direct (GRE · 8-vIP)", "Kernel GRE overlay with 8 virtual IPs (when proto 47 passes)", "تانل کرنلی GRE با ۸ آی‌پی مجازی (در صورت باز بودن پروتکل ۴۷)", 90)
+		verdictStatus = "good"
+		headlineEN = "TCP healthy (UDP filtered) — use MReality"
+		headlineFA = "TCP سالم است (UDP محدود) — MReality بزنید"
+		diagEN = "Skip UDP/VXLAN on this route; use MReality, MXHTTPS, or MGRPC-Rev."
+		diagFA = "از UDP/VXLAN روی این مسیر صرف‌نظر کنید؛ MReality یا MXHTTPS بزنید."
+		addRec("mpulse_rev", "pulse-reality", bestIPMode, "chrome", false, "MReality (TLS Mimic + BBR)", "Top balance of speed and stability over TCP", "بهترین تعادل سرعت و پایداری روی TCP", 96)
+		addRec("mpulse_rev", "pulse-xhttps", bestIPMode, "chrome", false, "MXHTTPS (Reverse Pool)", "High-throughput reverse HTTPS stream with BBR", "استریم معکوس پرسرعت HTTPS با BBR", 94)
+		addRec("mpulse_rev", "pulse-grpc-rev", bestIPMode, "chrome", false, "MGRPC-Rev (HTTP/2 + uTLS)", "Real uTLS HTTP/2 bidirectional gRPC", "gRPC دوطرفه با اثرانگشت واقعی uTLS", 91)
+	}
+
+	verdict := map[string]any{
+		"status":         verdictStatus,
+		"headline_en":    headlineEN,
+		"headline_fa":    headlineFA,
+		"best_action_en": diagEN,
+		"best_action_fa": diagFA,
+		"gre_tested":     greDetail != "Skipped",
+		"gre_ok":         greOK,
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -525,8 +624,9 @@ fi
 		"v6_fr_to_ir":     p6FI,
 		"best_ip_mode":    bestIPMode,
 		"route_checks":    checks,
-		"diagnosis_en":    diagEN,
-		"diagnosis_fa":    diagFA,
+		"verdict":         verdict,
+		"diagnosis_en":    headlineEN + " — " + diagEN,
+		"diagnosis_fa":    headlineFA + " — " + diagFA,
 		"recommendations": recs,
 	})
 }
