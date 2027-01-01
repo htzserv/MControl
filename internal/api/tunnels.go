@@ -5329,6 +5329,9 @@ echo "active"
 		}
 		buildKCPYAML := func(rcvwnd, sndwnd int) string {
 			var kb strings.Builder
+			// Include key + block inside kcp too for dual-compatibility with both official hanselime/paqet v1.0.0-alpha.22
+			// (which reads transport.key and ignores unknown kcp fields) and older alpha.19/v3.x builds (which read transport.kcp.key).
+			kb.WriteString("    block: \"aes\"\n    key: \"${PAQ_TOK}\"\n")
 			kb.WriteString(fmt.Sprintf("    mode: %q\n", pqMode))
 			if pqMode == "manual" {
 				nd := 1

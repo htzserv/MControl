@@ -28381,40 +28381,42 @@ async function toggleSmartTunnelBadge(ev, tid) {
 
 /* ColorHexa High-Contrast Multi-Spectrum Tunnel Palette — Bold Blue, Red, Orange, Yellow, Black, Gray, Purple, Brown, Olive */
 const MC_TUN_COLORS = {
-  // MPulse Direct — Bold Blue / Cobalt / Cyan / Steel / Charcoal
-  'mpulse:pulse-l3':         ['#38A3FF', '#0052CC'], // Dodger Blue / Royal Blue
-  'mpulse:pulse-6to4':       ['#06B6D4', '#0E7490'], // Cyan / Deep Teal (6to4 SIT+IP6GRE)
+  // MPulse Direct — Distinct High-Contrast Colors per Protocol
+  'mpulse:pulse-l3':         ['#10B981', '#047857'], // Emerald Green (MGRE)
+  'mpulse:pulse-6to4':       ['#06B6D4', '#0E7490'], // Vivid Cyan (M6TO4)
+  'mpulse:pulse-mesh':       ['#818CF8', '#4338CA'], // Electric Indigo (MXLAN)
+  'mpulse:pulse-tcpmux':     ['#F59E0B', '#B45309'], // Warm Amber Gold (MTCPMUX)
+  'mpulse:pulse-ws':         ['#38BDF8', '#0284C7'], // Vivid Sky Blue (MWSSMUX)
+  'mpulse:pulse-grpc':       ['#E879F9', '#A21CAF'], // Bright Fuchsia (MGRPCMUX)
+  'mpulse:pulse-stealth':    ['#CBD5E1', '#334155'], // Platinum Slate (MSTEALTH)
   'mpulse:pulse-ipip':       ['#60C5FF', '#003399'], // Sky Blue / Cobalt Blue
   'mpulse:pulse-mtls':       ['#2DD4BF', '#007A87'], // Turquoise / Teal Blue
-  'mpulse:pulse-mesh':       ['#7AA2F7', '#3B5998'], // Cornflower / Steel Blue
-  'mpulse:pulse-grpc':       ['#4CC9F0', '#1D4ED8'], // Picton Blue / Sapphire
-  'mpulse:pulse-ws':         ['#22D3EE', '#0284C7'], // Aqua / Cerulean
-  'mpulse:pulse-stealth':    ['#CBD5E1', '#1F2937'], // Silver Slate / Charcoal Black
   'mpulse:pulse-dns':        ['#FBBF24', '#9A6700'], // Amber Gold / Bronze
   'mpulse:pulse-icmp':       ['#9CA3AF', '#4B5563'], // Ash Gray / Cool Gray
-  // MPulse MUX — Bold High-Contrast Spectrum (Red, Orange, Yellow, Brown, Purple, Olive, Black, Gray)
-  'mpulse:pulse-realitymux': ['#FF4D6D', '#DC143C'], // Radical Red / Crimson Red
-  'mpulse:pulse-tlsmux':     ['#FF922B', '#D95B00'], // Bright Orange / Tangerine Orange
-  'mpulse:pulse-xhttpsmux':  ['#FFD43B', '#B47B00'], // Golden Yellow / Goldenrod
-  'mpulse:udpmux':           ['#E09F5A', '#7B3F00'], // Sandy Caramel / Chocolate Brown
-  'mpulse:pulse-kcpmux':     ['#A78BFA', '#6D28D9'], // Bright Violet / Deep Purple
-  'mpulse:pulse-xhttpmux':   ['#A3E635', '#5C7200'], // Lime Chartreuse / Olive Moss
-  'mpulse:tcp-mux':          ['#E4E4E7', '#18181B'], // Platinum Silver / Onyx Black
-  'mpulse:tls-mux':          ['#94A3B8', '#475569'], // Cool Steel / Slate Gray
-  // MPulse Reverse — Gold Yellow, Electric Purple, Hot Pink, Burnt Orange, Brown, Gray, Navy
-  'mpulse:pulse-xhttps':     ['#FACC15', '#A16207'], // Bright Gold / Mustard Yellow
-  'mpulse:pulse-reality':    ['#C084FC', '#7C3AED'], // Lavender / Electric Purple
-  'mpulse:pulse-tls':        ['#F472B6', '#BE185D'], // Hot Pink / Deep Rose
-  'mpulse:pulse-kcp':        ['#FB923C', '#C2410C'], // Tangerine / Burnt Orange
-  'mpulse:pulse-xhttp':      ['#D99B52', '#854D0E'], // Warm Copper / Saddle Brown
-  'mpulse:tcp-direct':       ['#D1D5DB', '#374151'], // Light Gray / Dark Gray
-  'mpulse:pulse-splice':     ['#93C5FD', '#1E3A8A'], // Periwinkle / Deep Navy
-  // MPulse Gaming — Indigo, Neon Lime, Cyan, Amber, Orchid
-  'mpulse:hybrid':           ['#818CF8', '#4338CA'], // Electric Indigo / Indigo
-  'mpulse:udp-game':         ['#A3E635', '#4D7C0F'], // Neon Lime / Olive Drab
-  'mpulse:udpsmux':          ['#22D3EE', '#0E7490'], // Electric Cyan / Deep Cyan
-  'mpulse:udp':              ['#FBBF24', '#B45309'], // Sunburst Yellow / Dark Amber
-  'mpulse:pulse-udp':        ['#E879F9', '#A21CAF'], // Orchid / Plum Magenta
+  // MPulse Reverse — Distinct High-Contrast Colors per Protocol
+  'mpulse:pulse-reality':    ['#C084FC', '#7C3AED'], // Electric Purple (MREALITY REV)
+  'mpulse:pulse-realitymux': ['#FB7185', '#BE123C'], // Crimson Rose (MREALITY-MUX REV)
+  'mpulse:pulse-xhttps':     ['#FACC15', '#A16207'], // Bright Gold (MXHTTPS REV)
+  'mpulse:pulse-xhttpsmux':  ['#FB923C', '#C2410C'], // Vivid Orange (MXHTTPS-MUX REV)
+  'mpulse:pulse-grpc-rev':   ['#F472B6', '#BE185D'], // Hot Pink (MGRPC REV)
+  'mpulse:pulse-ws-rev':     ['#2DD4BF', '#0F766E'], // Deep Teal (MWS REV)
+  'mpulse:pulse-stealth-rev':['#A5B4FC', '#3730A3'], // Lavender Indigo (MSTEALTH REV)
+  'mpulse:udpsmux':          ['#22D3EE', '#0E7490'], // Electric Cyan (MUDPSMUX REV)
+  'mpulse:pulse-kcp':        ['#F97316', '#9A3412'], // Burnt Orange (MKCP REV)
+  'mpulse:pulse-tlsmux':     ['#FF922B', '#D95B00'],
+  'mpulse:udpmux':           ['#E09F5A', '#7B3F00'],
+  'mpulse:pulse-kcpmux':     ['#A78BFA', '#6D28D9'],
+  'mpulse:pulse-xhttpmux':   ['#A3E635', '#5C7200'],
+  'mpulse:tcp-mux':          ['#F59E0B', '#B45309'],
+  'mpulse:tls-mux':          ['#94A3B8', '#475569'],
+  'mpulse:pulse-tls':        ['#F472B6', '#BE185D'],
+  'mpulse:pulse-xhttp':      ['#D99B52', '#854D0E'],
+  'mpulse:tcp-direct':       ['#D1D5DB', '#374151'],
+  'mpulse:pulse-splice':     ['#93C5FD', '#1E3A8A'],
+  'mpulse:hybrid':           ['#818CF8', '#4338CA'],
+  'mpulse:udp-game':         ['#A3E635', '#4D7C0F'],
+  'mpulse:udp':              ['#FBBF24', '#B45309'],
+  'mpulse:pulse-udp':        ['#E879F9', '#A21CAF'],
   // WatTunnel v4.7 — Azure / Cobalt / Navy / Cerulean / Steel Blue
   'wattun:tls':              ['#00BFFF', '#007FFF'], // Deep Sky Blue / Azure
   'wattun:tcp':              ['#1E90FF', '#0047AB'], // Dodger Blue / Cobalt
@@ -28488,45 +28490,76 @@ const MC_TUN_COLORS = {
 };
 function mcTunnelVisual(engRaw, trRaw, exObj) {
   const e = String(engRaw || 'gre').toLowerCase();
-  const t = String(trRaw || '').split('@')[0].trim().toLowerCase();
+  const tFull = String(trRaw || '').split('@')[0].trim().toLowerCase();
+  const tBase = tFull.replace(/-(dir|direct|rev)$/, '');
   const variant = (e === 'mpulse' || e === 'backpack' || e === 'eztunnel' || e === 'wattun')
-    ? ((typeof mcUiEngCat === 'function' ? mcUiEngCat(e, t, exObj) : e).replace('_', '-'))
+    ? ((typeof mcUiEngCat === 'function' ? mcUiEngCat(e, tFull, exObj) : e).replace('_', '-'))
     : '';
-  const mpShortMap = {
-    'pulse-ipip': 'MIPIP', 'pulse-l3': 'MGRE', 'pulse-6to4': 'M6TO4', 'pulse-mesh': 'MXLAN', 'pulse-mtls': 'MTLS',
-    'pulse-grpc': 'MGRPC', 'pulse-ws': 'MWS', 'pulse-stealth': 'MSTEALTH', 'pulse-dns': 'MDNS', 'pulse-icmp': 'MICMP',
-    'hybrid': 'MHYBRID', 'udp-game': 'MUDP-GAME', 'udpsmux': 'MUDPSMUX', 'udp': 'MUDP', 'pulse-udp': 'MUDP-REV',
-    'pulse-reality': 'MREALITY', 'pulse-xhttps': 'MXHTTPS', 'pulse-xhttp': 'MXHTTP',
-    'pulse-tls': 'MTLS-REV', 'pulse-kcp': 'MKCP', 'tcp-direct': 'MTCP-DIR', 'pulse-splice': 'MSPLICE',
-    'pulse-realitymux': 'MREALITY-MUX', 'pulse-xhttpsmux': 'MXHTTPS-MUX', 'pulse-xhttpmux': 'MXHTTP-MUX',
-    'pulse-tlsmux': 'MTLS-MUX', 'pulse-kcpmux': 'MKCP-MUX', 'udpmux': 'MUDPMUX', 'tcp-mux': 'MTCP-MUX', 'tls-mux': 'TLS-MUX'
+  const isRev = variant.endsWith('-rev') || tFull.endsWith('-rev') || e === 'backhaul' || e === 'rathole';
+  const mpDirectMap = {
+    'pulse-ipip': 'MIPIP', 'pulse-l3': 'MGRE', 'pulse-6to4': 'M6TO4', 'pulse-mesh': 'MXLAN',
+    'pulse-tcpmux': 'MTCPMUX', 'tcp-mux': 'MTCPMUX', 'tcpmux': 'MTCPMUX',
+    'pulse-ws': 'MWSSMUX', 'wssmux': 'MWSSMUX', 'pulse-grpc': 'MGRPCMUX',
+    'pulse-stealth': 'MSTEALTH', 'pulse-mtls': 'MTLS', 'pulse-dns': 'MDNS', 'pulse-icmp': 'MICMP'
+  };
+  const mpRevMap = {
+    'pulse-reality': 'MREALITY REV', 'pulse-realitymux': 'MREALITY-MUX REV',
+    'pulse-xhttps': 'MXHTTPS REV', 'pulse-xhttpsmux': 'MXHTTPS-MUX REV',
+    'pulse-grpc': 'MGRPC REV', 'pulse-ws': 'MWS REV', 'pulse-stealth': 'MSTEALTH REV',
+    'udpsmux': 'MUDPSMUX REV', 'pulse-kcp': 'MKCP REV',
+    'pulse-xhttp': 'MXHTTP REV', 'pulse-xhttpmux': 'MXHTTP-MUX REV',
+    'pulse-tls': 'MTLS REV', 'pulse-tlsmux': 'MTLS-MUX REV', 'pulse-udp': 'MUDP REV',
+    'pulse-kcpmux': 'MKCP-MUX REV', 'pulse-splice': 'MSPLICE REV', 'hybrid': 'MHYBRID REV'
   };
   const cls = variant
     ? ('eng-' + variant)
     : ('eng-' + (['gre','ip6gre','vxlan','ipip','wireguard','wattun','backpack','eztunnel','backhaul','rathole','paqet','gost'].includes(e) ? e : 'gre'));
-  const isMp6to4 = (e === 'mpulse' && (t === 'pulse-6to4' || (t === 'pulse-l3' && String(trRaw || '').toLowerCase().includes('@6to4'))));
-  const pair = (isMp6to4 ? MC_TUN_COLORS['mpulse:pulse-6to4'] : null) || MC_TUN_COLORS[e + ':' + t] || MC_TUN_COLORS[variant] || MC_TUN_COLORS[e] || ['#38A3FF', '#0052CC'];
+  const isMp6to4 = (e === 'mpulse' && (tBase === 'pulse-6to4' || (tBase === 'pulse-l3' && String(trRaw || '').toLowerCase().includes('@6to4'))));
+  const colorKeyFull = e + ':' + tFull;
+  const colorKeyBase = e + ':' + tBase;
+  const pair = (isMp6to4 ? MC_TUN_COLORS['mpulse:pulse-6to4'] : null)
+    || MC_TUN_COLORS[colorKeyFull]
+    || MC_TUN_COLORS[colorKeyBase]
+    || MC_TUN_COLORS[variant]
+    || MC_TUN_COLORS[e]
+    || ['#38A3FF', '#0052CC'];
   let label, fullTitle;
   if (e === 'mpulse') {
-    const mpShort = isMp6to4 ? 'M6TO4' : (mpShortMap[t] || (t ? ('M' + t.replace(/^pulse-/, '').toUpperCase()) : 'MPULSE'));
-    const fam = { 'mpulse-direct': 'MPulse Direct', 'mpulse-rev': 'MPulse Reverse' }[variant] || 'MPulse';
+    let mpShort;
+    if (isMp6to4) {
+      mpShort = 'M6TO4';
+    } else if (isRev) {
+      mpShort = mpRevMap[tBase] || ((tBase ? ('M' + tBase.replace(/^pulse-/, '').toUpperCase()) : 'MPULSE') + ' REV');
+    } else {
+      mpShort = mpDirectMap[tBase] || (tBase ? ('M' + tBase.replace(/^pulse-/, '').toUpperCase()) : 'MPULSE');
+    }
+    const fam = isRev ? 'MPulse Reverse' : 'MPulse Direct';
     label = mpShort;
     fullTitle = fam + ' · ' + mpShort;
+  } else if (e === 'paqet') {
+    const pqMode = (tBase && tBase !== 'raw' && tBase !== 'kcp') ? tBase.toUpperCase() : 'KCP';
+    label = 'PAQET:' + pqMode;
+    fullTitle = 'Paqet Official · ' + pqMode;
   } else if (e === 'backpack') {
-    const trDisp = (t && t !== 'raw') ? t.toUpperCase() : 'STEALTH';
-    label = 'BP:' + trDisp;
-    fullTitle = (variant === 'backpack-direct' ? 'BackPack Direct' : 'BackPack Reverse') + ' · ' + trDisp;
+    const trDisp = (tBase && tBase !== 'raw') ? tBase.toUpperCase() : 'STEALTH';
+    label = 'BP:' + trDisp + (isRev ? ' REV' : '');
+    fullTitle = (isRev ? 'BackPack Reverse' : 'BackPack Direct') + ' · ' + trDisp;
   } else if (e === 'eztunnel') {
-    const trDisp = (t && t !== 'raw') ? t.toUpperCase() : 'REALITY';
-    label = 'EZ:' + trDisp;
-    fullTitle = (variant === 'eztunnel-direct' ? 'EZTunnel Direct' : 'EZTunnel Reverse') + ' · ' + trDisp;
+    const trDisp = (tBase && tBase !== 'raw') ? tBase.toUpperCase() : 'REALITY';
+    label = 'EZ:' + trDisp + (isRev ? ' REV' : '');
+    fullTitle = (isRev ? 'EZTunnel Reverse' : 'EZTunnel Direct') + ' · ' + trDisp;
   } else if (['backhaul', 'wattun', 'gost'].includes(e)) {
-    const trDisp = (t && t !== 'raw') ? (t === 'websocket' ? 'WS' : t.toUpperCase()) : '';
-    label = e.toUpperCase() + (trDisp ? ':' + trDisp : '');
+    const trDisp = (tBase && tBase !== 'raw') ? (tBase === 'websocket' ? 'WS' : tBase.toUpperCase()) : '';
+    const revTag = (isRev && e !== 'gost' && trDisp !== 'UDP') ? ' REV' : '';
+    label = e.toUpperCase() + (trDisp ? ':' + trDisp : '') + revTag;
+    fullTitle = label;
+  } else if (e === 'rathole') {
+    const trDisp = (tBase && tBase !== 'raw') ? tBase.toUpperCase() : 'TCP';
+    label = 'RATHOLE:' + trDisp + ' REV';
     fullTitle = label;
   } else {
     label = e.toUpperCase();
-    fullTitle = label + (t && t !== 'raw' ? ' · ' + t.toUpperCase() : '');
+    fullTitle = label + (tBase && tBase !== 'raw' ? ' · ' + tBase.toUpperCase() : '');
   }
   return { cls, label, fullTitle, dark: pair[0], light: pair[1] };
 }
@@ -28561,7 +28594,7 @@ async function loadTunnels() {
     const trBaseLow = String(tu.transport || '').split('@')[0].toLowerCase();
     let _tuEx = null;
     try { _tuEx = tu.extra_json ? JSON.parse(tu.extra_json) : null; } catch (e) {}
-    const tv = mcTunnelVisual(engRaw, trBaseLow, _tuEx);
+    const tv = mcTunnelVisual(engRaw, String(tu.transport || ''), _tuEx);
     const engCls = tv.cls;
     const engBadge = esc(tv.label);
     const cachedPing = (typeof TUN_LIVE_PINGS !== 'undefined' && TUN_LIVE_PINGS[String(tu.id)] && TUN_LIVE_PINGS[String(tu.id)].ping_ms) ? TUN_LIVE_PINGS[String(tu.id)].ping_ms : '...';
@@ -33675,7 +33708,7 @@ document.addEventListener('click', e => {
 async function loadProfiles() {
   const [r1, r2] = await Promise.all([api('api/profiles/ssh'), api('api/profiles/ports')]);
   if (r1.ok) { SSH_PROFILES = r1.profiles || []; renderSSHProfiles(); }
-  if (r2.ok) { PORT_PROFILES = r2.profiles || []; renderPortProfiles(); }
+  if (r2.ok) { PORT_PROFILES = (r2.profiles || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' })); renderPortProfiles(); }
 }
 
 function renderSSHProfiles() {
@@ -47417,7 +47450,9 @@ function mcPickPortProfilePill(ctx, ports) {
 }
 
 function mcRenderAllPortProfilePills() {
-  const pps = (typeof PORT_PROFILES !== 'undefined' && Array.isArray(PORT_PROFILES)) ? PORT_PROFILES : [];
+  const pps = ((typeof PORT_PROFILES !== 'undefined' && Array.isArray(PORT_PROFILES)) ? PORT_PROFILES : [])
+    .slice()
+    .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
   const plugSvg = '<span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg></span>';
   Object.entries(_MC_PG_CTX).forEach(([ctx, cfg]) => {
     const ppBox = $(cfg.pills);
@@ -47544,6 +47579,40 @@ function closeM4NewTunModal() {
   $('m4-new-tun-modal').classList.remove('active');
 }
 
+function mcBuildPingChipsHtml(r, irId, frId, fa) {
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS)) ? SERVERS : [];
+  const irSrv = srvs.find(s => +s.id === +irId);
+  const frSrv = srvs.find(s => +s.id === +frId);
+  const irCC = (irSrv && irSrv.country_code) ? String(irSrv.country_code).toUpperCase() : 'IR';
+  const frCC = (frSrv && frSrv.country_code) ? String(frSrv.country_code).toUpperCase() : '';
+  const mkFlag = (cc) => (cc && typeof flagSVG === 'function')
+    ? flagSVG(cc)
+    : (typeof M4_GLOBE_SVG !== 'undefined' ? M4_GLOBE_SVG : '');
+  const fIr = mkFlag(irCC), fFr = mkFlag(frCC);
+  const dirIF = `<span style="display:inline-flex;align-items:center;gap:4px;">${fIr}<span>→</span>${fFr}</span>`;
+  const dirFI = `<span style="display:inline-flex;align-items:center;gap:4px;">${fFr}<span>→</span>${fIr}</span>`;
+
+  const addChip = (dirHtml, ver, st) => {
+    if (!st) return '';
+    if (st.ok) {
+      return `<span class="m4-pp-chip ok mono" style="display:inline-flex;align-items:center;gap:5px;">${dirHtml}<span>${ver}: ${st.ms}ms${st.loss_pct > 0 ? ' (' + st.loss_pct + '%)' : ''}</span></span>`;
+    }
+    // Skip noisy "ICMP blocked" chips (especially IPv6 ICMP blocked)
+    if (st.icmp_blocked) return '';
+    if (ver === 'v4') {
+      return `<span class="m4-pp-chip err mono" style="display:inline-flex;align-items:center;gap:5px;">${dirHtml}<span>${ver}: ${fa ? 'ناموفق' : 'Fail'}</span></span>`;
+    }
+    return '';
+  };
+
+  let chips = '';
+  if (r.has_fr_v4 !== false) chips += addChip(dirIF, 'v4', r.v4_ir_to_fr);
+  if (r.has_ir_v4 !== false) chips += addChip(dirFI, 'v4', r.v4_fr_to_ir);
+  if (r.has_fr_v6) chips += addChip(dirIF, 'v6', r.v6_ir_to_fr);
+  if (r.has_ir_v6) chips += addChip(dirFI, 'v6', r.v6_fr_to_ir);
+  return chips || `<span class="m4-pp-chip muted mono">${fa ? 'پاسخ پینگ دریافت نشد' : 'No ping reply'}</span>`;
+}
+
 async function mcRunQuickPingOnly(irId, frId, btn, box) {
   const fa = (typeof lang !== 'undefined' && lang === 'fa');
   if (btn) { btn.disabled = true; btn.textContent = fa ? 'در حال پینگ...' : 'Pinging...'; }
@@ -47557,17 +47626,7 @@ async function mcRunQuickPingOnly(irId, frId, btn, box) {
       if (box) box.innerHTML = `<span class="m4-pp-chip err">${esc((r && r.error) || (fa ? 'پینگ ناموفق بود' : 'Ping failed'))}</span>`;
       return;
     }
-    const pingChip = (lbl, st) => {
-      if (st && st.ok) return `<span class="m4-pp-chip ok mono">${lbl}: ${st.ms}ms${st.loss_pct > 0 ? ' (' + st.loss_pct + '%)' : ''}</span>`;
-      if (st && st.icmp_blocked) return `<span class="m4-pp-chip muted mono">${lbl}: ${fa ? 'ICMP بسته' : 'ICMP blocked'}</span>`;
-      return `<span class="m4-pp-chip err mono">${lbl}: ${fa ? 'ناموفق' : 'Fail'}</span>`;
-    };
-    let chips = '';
-    if (r.has_fr_v4 !== false) chips += pingChip('IR→FR v4', r.v4_ir_to_fr);
-    if (r.has_ir_v4 !== false) chips += pingChip('FR→IR v4', r.v4_fr_to_ir);
-    if (r.has_fr_v6) chips += pingChip('IR→FR v6', r.v6_ir_to_fr);
-    if (r.has_ir_v6) chips += pingChip('FR→IR v6', r.v6_fr_to_ir);
-    if (box) box.innerHTML = chips || `<span class="m4-pp-chip muted">${fa ? 'نتیجه‌ای دریافت نشد' : 'No ping result'}</span>`;
+    if (box) box.innerHTML = mcBuildPingChipsHtml(r, irId, frId, fa);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = fa ? 'پینگ' : 'Ping'; }
   }
@@ -47707,16 +47766,7 @@ async function mcRunRoutePingAndTest(ctx, irId, frId, btn, box) {
       box.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%;"><span class="m4-pp-chip ${chipCls}">${esc(hl)}</span>${applyBtn}</div>`;
     }
 
-    const pingChip = (lbl, st) => {
-      if (st && st.ok) return `<span class="m4-pp-chip ok mono">${lbl}: ${st.ms}ms${st.loss_pct > 0 ? ' (' + st.loss_pct + '%)' : ''}</span>`;
-      if (st && st.icmp_blocked) return `<span class="m4-pp-chip muted mono">${lbl}: ${fa ? 'ICMP بسته' : 'ICMP blocked'}</span>`;
-      return `<span class="m4-pp-chip err mono">${lbl}: ${fa ? 'ناموفق' : 'Fail'}</span>`;
-    };
-    let pings = '';
-    if (r.has_fr_v4 !== false) pings += pingChip('IR→FR v4', r.v4_ir_to_fr);
-    if (r.has_ir_v4 !== false) pings += pingChip('FR→IR v4', r.v4_fr_to_ir);
-    if (r.has_fr_v6) pings += pingChip('IR→FR v6', r.v6_ir_to_fr);
-    if (r.has_ir_v6) pings += pingChip('FR→IR v6', r.v6_fr_to_ir);
+    const pings = mcBuildPingChipsHtml(r, irId, frId, fa);
 
     const tiles = (r.route_checks || []).map(ck => {
       const dotCls = ck.status === 'ok' ? 'ok' : (ck.status === 'fail' ? 'fail' : 'warn');

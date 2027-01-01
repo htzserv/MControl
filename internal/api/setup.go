@@ -2518,16 +2518,20 @@ func (h *Handler) fetchManifestVersionsCached(force bool) map[string]string {
 			}
 			mu.Lock()
 			manifestDecoded = true
+			isNewer := m.UpdatedAt != "" && (bestUpd == "" || m.UpdatedAt > bestUpd)
+			isSameOrOlder := !isNewer
 			for k, v := range m.Versions {
 				lk := strings.ToLower(strings.TrimSpace(k))
 				vs := strings.TrimSpace(v)
 				if lk == "" || vs == "" {
 					continue
 				}
-				if cur, ok := out[lk]; !ok || cur == "" || compareBinVersions(vs, cur) > 0 {
+				cur, ok := out[lk]
+				if !ok || cur == "" || isNewer || (m.UpdatedAt == bestUpd && compareBinVersions(vs, cur) > 0) {
 					out[lk] = vs
 				}
 			}
+			_ = isSameOrOlder
 			if m.UpdatedAt >= bestUpd {
 				bestUpd = m.UpdatedAt
 				if s := strings.ToLower(strings.TrimSpace(m.BundleSHA256)); len(s) == 64 {
@@ -3796,7 +3800,24 @@ if [ "$INSTALLED" = "1" ] && [ -n "$TARGET" ]; then
   case "%[2]s" in
     bh|backhaul) EXEC_OUT=$(timeout 2 "$TARGET" -v 2>&1); EXEC_RC=$? ;;
     xray)        EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$? ;;
-    paqet)       EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$? ;;
+    paqet)
+      EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$?
+      if [ "$EXEC_RC" -eq 127 ] || printf '%%s\n' "$EXEC_OUT" | grep -qi 'libpcap'; then
+        if command -v apt-get >/dev/null 2>&1; then
+          DEBIAN_FRONTEND=noninteractive timeout 20 apt-get -o Acquire::ForceIPv4=true -qq update >/dev/null 2>&1 || true
+          DEBIAN_FRONTEND=noninteractive timeout 30 apt-get -o Acquire::ForceIPv4=true -qq install -y libpcap0.8 >/dev/null 2>&1 \
+            || DEBIAN_FRONTEND=noninteractive timeout 30 apt-get -o Acquire::ForceIPv4=true -qq install -y libpcap0.8t64 >/dev/null 2>&1 || true
+        elif command -v dnf >/dev/null 2>&1; then
+          timeout 25 dnf install -y -q libpcap >/dev/null 2>&1 || true
+        elif command -v yum >/dev/null 2>&1; then
+          timeout 25 yum install -y -q libpcap >/dev/null 2>&1 || true
+        elif command -v apk >/dev/null 2>&1; then
+          timeout 20 apk add --no-cache libpcap >/dev/null 2>&1 || true
+        fi
+        ldconfig >/dev/null 2>&1 || true
+        EXEC_OUT=$(timeout 2 "$TARGET" version 2>&1); EXEC_RC=$?
+      fi
+      ;;
     speedtest)   EXEC_OUT=$(timeout 2 "$TARGET" --accept-license --accept-gdpr --version 2>&1); EXEC_RC=$? ;;
     unzip)       EXEC_OUT=$(timeout 2 "$TARGET" -v 2>&1); EXEC_RC=$? ;;
     gost)        EXEC_OUT=$(timeout 2 "$TARGET" -V 2>&1); EXEC_RC=$? ;;
@@ -3822,7 +3843,7 @@ fi
 `, stageDir, sp.Bin, fallbackSingle, symLink, aptFallback, verExtract, skipPrereqBlock, srvArch)
 
 		oneTmo := 35 * time.Second
-		if sp.Bin == "mpulse" {
+		if sp.Bin == "mpulse" || sp.Bin == "paqet" {
 			oneTmo = 90 * time.Second
 		}
 		oneRes := h.runOnServer(srv, oneCmd, oneTmo)
