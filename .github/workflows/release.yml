@@ -313,11 +313,35 @@ jobs:
             exit 1
           fi
           EP="${PP_ENDPOINT%/}"
-          aws configure set default.s3.max_concurrent_requests 1
-          aws configure set default.s3.multipart_threshold 64MB
+          aws configure set default.s3.max_concurrent_requests 4
+          aws configure set default.s3.multipart_threshold 8MB
+          aws configure set default.s3.multipart_chunksize 5MB
           aws configure set default.s3.addressing_style path
 
-          FAIL_CNT=0
+          SINGLE_AWS_CFG=$(mktemp)
+          cat > "$SINGLE_AWS_CFG" <<'AWSEOF'
+          [default]
+          s3 =
+              addressing_style = path
+              max_concurrent_requests = 1
+              multipart_threshold = 256MB
+          AWSEOF
+
+          FAIL_DIR=$(mktemp -d)
+          trap 'rm -rf "$FAIL_DIR" "$SINGLE_AWS_CFG"' EXIT
+          CB="$(date +%s)"
+
+          remote_sha_matches() {
+            local f="$1" prefix="$2" b
+            b=$(basename "$f")
+            [ -f "${f}.sha256" ] || return 1
+            local loc rem
+            loc=$(awk '{print tolower($1)}' "${f}.sha256" | tr -d '[:space:]')
+            [ "${#loc}" -eq 64 ] || return 1
+            rem=$(curl -fsSL --connect-timeout 5 --max-time 8 -H 'Cache-Control: no-cache' "${EP}/${PP_BUCKET}/${prefix}${b}.sha256?t=${CB}" 2>/dev/null | awk '{print tolower($1)}' | tr -d '[:space:]' || true)
+            [ "$loc" = "$rem" ]
+          }
+
           put_one() {
             local f="$1" dest="$2" b cc_args=()
             b=$(basename "$f")
@@ -333,44 +357,127 @@ jobs:
             esac
             local ok=0 i
             for i in 1 2 3; do
-              if aws --endpoint-url "$EP" s3 cp "$f" "${dest}${b}" --acl public-read "${cc_args[@]}" --no-progress 2>&1                  || aws --endpoint-url "$EP" s3 cp "$f" "${dest}${b}" "${cc_args[@]}" --no-progress 2>&1; then
-                ok=1; break
+              if [ "$i" -eq 3 ]; then
+                # Final attempt fallback: single-PUT with path addressing in case an edge gateway stalls on multipart
+                if AWS_CONFIG_FILE="$SINGLE_AWS_CFG" timeout 300 aws --endpoint-url "$EP" --cli-connect-timeout 15 --cli-read-timeout 60 s3 cp "$f" "${dest}${b}" --acl public-read "${cc_args[@]}" --no-progress 2>&1 \
+                    || AWS_CONFIG_FILE="$SINGLE_AWS_CFG" timeout 300 aws --endpoint-url "$EP" --cli-connect-timeout 15 --cli-read-timeout 60 s3 cp "$f" "${dest}${b}" "${cc_args[@]}" --no-progress 2>&1; then
+                  ok=1; break
+                fi
+              else
+                if timeout 240 aws --endpoint-url "$EP" --cli-connect-timeout 15 --cli-read-timeout 60 s3 cp "$f" "${dest}${b}" --acl public-read "${cc_args[@]}" --no-progress 2>&1 \
+                    || timeout 240 aws --endpoint-url "$EP" --cli-connect-timeout 15 --cli-read-timeout 60 s3 cp "$f" "${dest}${b}" "${cc_args[@]}" --no-progress 2>&1; then
+                  ok=1; break
+                fi
               fi
               echo "ParsPack upload attempt $i failed for $b, retrying in $((i * 4))s..."
               sleep $((i * 4))
             done
             if [ "$ok" -ne 1 ]; then
               echo "::error::Failed to upload $b to ParsPack (${dest}${b})"
-              FAIL_CNT=$((FAIL_CNT + 1))
+              touch "${FAIL_DIR}/${b}"
+              return 1
             fi
+            return 0
+          }
+
+          copy_or_put() {
+            local src_key="$1" dst_key="$2" local_f="$3" dest_s3="$4"
+            local cc_val=""
+            if [[ "$dest_s3" == *"/beta-latest/"* ]]; then
+              cc_val="no-cache, no-store, must-revalidate, max-age=0"
+            fi
+            local extra=()
+            if [ -n "$cc_val" ]; then
+              extra=(--metadata-directive REPLACE --cache-control "$cc_val")
+            fi
+            if timeout 30 aws --endpoint-url "$EP" --cli-connect-timeout 10 --cli-read-timeout 25 s3api copy-object \
+                --bucket "$PP_BUCKET" --copy-source "${PP_BUCKET}/${src_key}" --key "$dst_key" --acl public-read "${extra[@]}" >/dev/null 2>&1 \
+               || timeout 30 aws --endpoint-url "$EP" --cli-connect-timeout 10 --cli-read-timeout 25 s3api copy-object \
+                --bucket "$PP_BUCKET" --copy-source "${PP_BUCKET}/${src_key}" --key "$dst_key" "${extra[@]}" >/dev/null 2>&1; then
+              echo "Server-side S3 copy: ${src_key} -> ${dst_key}"
+              return 0
+            fi
+            echo "Server-side copy unavailable for $(basename "$local_f"), uploading directly..."
+            put_one "$local_f" "$dest_s3"
+          }
+
+          run_parallel_batch() {
+            local max_jobs="$1" dest="$2" prefix="$3" check_sha="$4"
+            shift 4
+            local pids=()
+            for f in "$@"; do
+              [ -f "$f" ] || continue
+              local b
+              b=$(basename "$f")
+              if [ "$check_sha" = "1" ] && remote_sha_matches "$f" "$prefix"; then
+                echo "Skipped unchanged binary on ParsPack: ${prefix}${b}"
+                continue
+              fi
+              ( put_one "$f" "$dest" ) &
+              pids+=($!)
+              while [ "$(jobs -rp | wc -l)" -ge "$max_jobs" ]; do
+                sleep 0.5
+              done
+            done
+            for p in "${pids[@]}"; do
+              wait "$p" || true
+            done
           }
 
           put_each() {
-            dest="$1"; skip_meta="${2:-}"
-            # Upload binaries/archives first, then metadata (VERSION / beta-meta.json) LAST with no-cache
-            for f in dist/*; do
-              [ -f "$f" ] || continue
-              b=$(basename "$f")
-              case "$b" in VERSION|beta-meta.json) continue ;; esac
-              put_one "$f" "$dest"
+            local prefix="$1" skip_meta="${2:-}"
+            local dest="s3://${PP_BUCKET}/${prefix}"
+            local t0
+            t0=$(date +%s)
+
+            # 1) Upload large binaries & archives in parallel (4 concurrent files x 4 multipart streams)
+            # Skip MControl-linux-amd64.zip here — it is identical to MControl-latest.zip and server-side copied in <1s!
+            # Skip unchanged mcontrol-agent binaries automatically via live SHA-256 comparison!
+            run_parallel_batch 4 "$dest" "$prefix" 1 \
+              dist/MControl-latest.zip \
+              dist/MControl-linux-arm64.zip \
+              dist/mcontrol-linux-amd64 \
+              dist/mcontrol-linux-arm64 \
+              dist/mcontrol-agent-linux-amd64 \
+              dist/mcontrol-agent-linux-arm64
+
+            # 2) Server-side copy identical amd64 ZIP alias (<1s instead of re-uploading 16 MB!)
+            if [ -f dist/MControl-linux-amd64.zip ] && [ ! -f "${FAIL_DIR}/MControl-latest.zip" ]; then
+              copy_or_put "${prefix}MControl-latest.zip" "${prefix}MControl-linux-amd64.zip" dist/MControl-linux-amd64.zip "$dest"
+            fi
+
+            # 3) Upload tiny scripts, changelog, and .sha256 checksums in parallel
+            local small_files=()
+            for f in dist/CHANGELOG.md dist/install.sh dist/mcontrol-cli.sh dist/main.sh dist/*.sha256; do
+              [ -f "$f" ] && small_files+=("$f")
             done
+            run_parallel_batch 6 "$dest" "$prefix" 0 "${small_files[@]}"
+
+            # Abort before updating VERSION / beta-meta.json if any binary/asset failed
+            if [ -n "$(ls -A "$FAIL_DIR" 2>/dev/null)" ]; then
+              echo "::error::Aborting metadata update because one or more uploads failed: $(ls "$FAIL_DIR" | tr '\n' ' ')"
+              return 1
+            fi
+
+            # 4) Upload metadata (VERSION / beta-meta.json) LAST with no-cache
             for meta in dist/VERSION dist/beta-meta.json; do
               [ -f "$meta" ] || continue
               b=$(basename "$meta")
               if [ "$skip_meta" = "no-beta-meta" ] && [ "$b" = "beta-meta.json" ]; then continue; fi
               put_one "$meta" "$dest"
             done
+            echo "ParsPack sync elapsed: $(( $(date +%s) - t0 ))s"
           }
 
           if [ "$MC_MODE" = "release" ]; then
             echo "Syncing Official Release (amd64 + arm64) to ${EP}/${PP_BUCKET}/MControl/ ..."
-            put_each "s3://${PP_BUCKET}/MControl/" "no-beta-meta"
+            put_each "MControl/" "no-beta-meta"
           else
             echo "Syncing Rolling Beta (amd64 + arm64) to ${EP}/${PP_BUCKET}/MControl/beta-latest/ ..."
-            put_each "s3://${PP_BUCKET}/MControl/beta-latest/"
+            put_each "MControl/beta-latest/"
           fi
-          if [ "$FAIL_CNT" -gt 0 ]; then
-            echo "::error::ParsPack S3 Mirror sync FAILED (${FAIL_CNT} file(s) did not upload)!"
+          if [ -n "$(ls -A "$FAIL_DIR" 2>/dev/null)" ]; then
+            echo "::error::ParsPack S3 Mirror sync FAILED ($(ls "$FAIL_DIR" | wc -l) file(s) did not upload)!"
             exit 1
           fi
           echo "ParsPack S3 Mirror sync complete & verified (amd64 + arm64)!"

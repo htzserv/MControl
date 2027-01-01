@@ -957,28 +957,98 @@ jobs:
             exit 0
           fi
           EP="${PP_ENDPOINT%/}"
-          aws configure set default.s3.max_concurrent_requests 1
-          aws configure set default.s3.multipart_threshold 64MB
+          aws configure set default.s3.max_concurrent_requests 4
+          aws configure set default.s3.multipart_threshold 8MB
+          aws configure set default.s3.multipart_chunksize 5MB
           aws configure set default.s3.addressing_style path
+          SINGLE_AWS_CFG=$(mktemp)
+          cat > "$SINGLE_AWS_CFG" <<'AWSEOF'
+          [default]
+          s3 =
+              addressing_style = path
+              max_concurrent_requests = 1
+              multipart_threshold = 256MB
+          AWSEOF
+          FAIL_DIR=$(mktemp -d)
+          trap 'rm -rf "$FAIL_DIR" "$SINGLE_AWS_CFG"' EXIT
+          CB="$(date +%s)"
+          T0=$(date +%s)
+
+          remote_sha_matches() {
+            local f="$1"
+            [ -f "dist/${f}.sha256" ] || return 1
+            local loc rem
+            loc=$(awk '{print tolower($1)}' "dist/${f}.sha256" | tr -d '[:space:]')
+            [ "${#loc}" -eq 64 ] || return 1
+            rem=$(curl -fsSL --connect-timeout 5 --max-time 8 -H 'Cache-Control: no-cache' "${EP}/${PP_BUCKET}/MControl/${f}.sha256?t=${CB}" 2>/dev/null | awk '{print tolower($1)}' | tr -d '[:space:]' || true)
+            [ "$loc" = "$rem" ]
+          }
+
           cp_retry() {
+            local src="$1" dst="$2" b
+            b=$(basename "$src")
             local cc_args=()
-            case "$1" in
+            case "$src" in
               *bundle-manifest.json|*mpulse-version.txt|*.sha256)
                 cc_args=(--cache-control "no-cache, no-store, must-revalidate, max-age=0")
                 ;;
             esac
             for i in 1 2 3; do
-              if aws --endpoint-url "$EP" s3 cp "$1" "$2" --acl public-read "${cc_args[@]}" --no-progress 2>&1                  || aws --endpoint-url "$EP" s3 cp "$1" "$2" "${cc_args[@]}" --no-progress 2>&1; then
-                return 0
+              if [ "$i" -eq 3 ]; then
+                if AWS_CONFIG_FILE="$SINGLE_AWS_CFG" timeout 300 aws --endpoint-url "$EP" --cli-connect-timeout 15 --cli-read-timeout 60 s3 cp "$src" "$dst" --acl public-read "${cc_args[@]}" --no-progress 2>&1 \
+                    || AWS_CONFIG_FILE="$SINGLE_AWS_CFG" timeout 300 aws --endpoint-url "$EP" --cli-connect-timeout 15 --cli-read-timeout 60 s3 cp "$src" "$dst" "${cc_args[@]}" --no-progress 2>&1; then
+                  return 0
+                fi
+              else
+                if timeout 240 aws --endpoint-url "$EP" --cli-connect-timeout 15 --cli-read-timeout 60 s3 cp "$src" "$dst" --acl public-read "${cc_args[@]}" --no-progress 2>&1 \
+                    || timeout 240 aws --endpoint-url "$EP" --cli-connect-timeout 15 --cli-read-timeout 60 s3 cp "$src" "$dst" "${cc_args[@]}" --no-progress 2>&1; then
+                  return 0
+                fi
               fi
-              echo "Upload attempt $i failed for $1, retrying..."
+              echo "Upload attempt $i failed for $b, retrying..."
               sleep $((i * 4))
             done
+            touch "${FAIL_DIR}/${b}"
             return 1
           }
-          echo "Auto-syncing prereqs bundle, Xray Core & manifest to ${EP}/${PP_BUCKET}/MControl/ ..."
-          for f in mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-amd64.tar.gz.sha256 mcontrol-bundle-linux-arm64.tar.gz mcontrol-bundle-linux-arm64.tar.gz.sha256 bh-linux-amd64 bh-linux-amd64.sha256 bh-linux-arm64 bh-linux-arm64.sha256 xray-linux-amd64 xray-linux-amd64.sha256 xray-linux-arm64 xray-linux-arm64.sha256 curl-linux-amd64 curl-linux-amd64.sha256 curl-linux-arm64 curl-linux-arm64.sha256 unzip-linux-amd64 unzip-linux-amd64.sha256 unzip-linux-arm64 unzip-linux-arm64.sha256 rathole-linux-amd64 rathole-linux-amd64.sha256 rathole-linux-arm64 rathole-linux-arm64.sha256 paqet-linux-amd64 paqet-linux-amd64.sha256 paqet-linux-arm64 paqet-linux-arm64.sha256 paqet-static-linux-amd64 paqet-static-linux-amd64.sha256 paqet-static-linux-arm64 paqet-static-linux-arm64.sha256 mpulse-linux-amd64 mpulse-linux-amd64.sha256 mpulse-linux-arm64 mpulse-linux-arm64.sha256 mpulse-version.txt backpack-linux-amd64 backpack-linux-amd64.sha256 backpack-linux-arm64 backpack-linux-arm64.sha256 eztunnel-linux-amd64 eztunnel-linux-amd64.sha256 eztunnel-linux-arm64 eztunnel-linux-arm64.sha256 wattun-linux-amd64 wattun-linux-amd64.sha256 wattun-linux-arm64 wattun-linux-arm64.sha256 mcontrol-apt-prereqs.sh mcontrol-apt-prereqs.sh.sha256 bundle-manifest.json; do
+
+          echo "Auto-syncing changed prereqs bundle, engines & manifest to ${EP}/${PP_BUCKET}/MControl/ (4-way parallel + SHA-256 skip)..."
+          BIN_FILES=(
+            mcontrol-bundle-linux-amd64.tar.gz mcontrol-bundle-linux-arm64.tar.gz
+            bh-linux-amd64 bh-linux-arm64 xray-linux-amd64 xray-linux-arm64
+            curl-linux-amd64 curl-linux-arm64 unzip-linux-amd64 unzip-linux-arm64
+            rathole-linux-amd64 rathole-linux-arm64
+            paqet-linux-amd64 paqet-linux-arm64 paqet-static-linux-amd64 paqet-static-linux-arm64
+            mpulse-linux-amd64 mpulse-linux-arm64
+            backpack-linux-amd64 backpack-linux-arm64
+            eztunnel-linux-amd64 eztunnel-linux-arm64
+            wattun-linux-amd64 wattun-linux-arm64
+            mcontrol-apt-prereqs.sh
+          )
+          pids=()
+          for f in "${BIN_FILES[@]}"; do
             [ -f "dist/${f}" ] || continue
-            cp_retry "dist/${f}" "s3://${PP_BUCKET}/MControl/${f}"
+            if remote_sha_matches "$f"; then
+              echo "Skipped unchanged on ParsPack: ${f}"
+              continue
+            fi
+            (
+              cp_retry "dist/${f}" "s3://${PP_BUCKET}/MControl/${f}" && \
+              { [ ! -f "dist/${f}.sha256" ] || cp_retry "dist/${f}.sha256" "s3://${PP_BUCKET}/MControl/${f}.sha256"; }
+            ) &
+            pids+=($!)
+            while [ "$(jobs -rp | wc -l)" -ge 4 ]; do
+              sleep 0.5
+            done
           done
-          echo "ParsPack S3 Mirror auto-sync complete!"
+          for p in "${pids[@]}"; do
+            wait "$p" || true
+          done
+          if [ -n "$(ls -A "$FAIL_DIR" 2>/dev/null)" ]; then
+            echo "::error::ParsPack bundle mirror sync FAILED for: $(ls "$FAIL_DIR" | tr '\n' ' ')"
+            exit 1
+          fi
+          for mf in mpulse-version.txt bundle-manifest.json; do
+            [ -f "dist/${mf}" ] && cp_retry "dist/${mf}" "s3://${PP_BUCKET}/MControl/${mf}"
+          done
+          echo "ParsPack S3 Mirror auto-sync complete in $(( $(date +%s) - T0 ))s!"
