@@ -216,7 +216,7 @@ func (h *Handler) buildOwnerWebhookURL(r *http.Request) string {
 			host = strings.TrimSpace(r.Host)
 		}
 	}
-	_, wp, _ := h.store.GetPanelConfig(2053)
+	_, wp, _ := h.store.GetPanelConfig("2053")
 	wp = strings.Trim(strings.TrimSpace(wp), "/")
 	prefix := ""
 	if wp != "" {
