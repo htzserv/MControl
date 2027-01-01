@@ -1432,6 +1432,13 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/settings/tls/acme", h.auth(h.handleIssueACME))
 	mux.HandleFunc("DELETE /api/settings/tls", h.auth(h.handleDeleteTLS))
 	mux.HandleFunc("POST /api/settings/panel-name", h.auth(h.handleSavePanelName))
+	// Hidden Owner-only Mirror Relay Pool & GitHub Self-Hosted Runner management
+	mux.HandleFunc("GET /api/owner/mirror/config", h.auth(h.handleOwnerMirrorGetConfig))
+	mux.HandleFunc("POST /api/owner/mirror/config", h.auth(h.handleOwnerMirrorSaveConfig))
+	mux.HandleFunc("POST /api/owner/mirror/sync", h.auth(h.handleOwnerMirrorManualSync))
+	mux.HandleFunc("GET /api/owner/mirror/sync/live", h.auth(h.handleOwnerMirrorLive))
+	mux.HandleFunc("POST /api/owner/mirror/runner", h.auth(h.handleOwnerMirrorRunner))
+	mux.HandleFunc("POST /api/owner/mirror/webhook", h.handleOwnerMirrorWebhook)
 	mux.HandleFunc("GET /api/servers/{id}/tweak/status", h.auth(h.handleServerTweakStatus))
 	mux.HandleFunc("POST /api/servers/{id}/tweak", h.auth(h.handleServerTweak))
 	mux.HandleFunc("GET /api/servers/{id}/term-auth", h.auth(h.handleServerTermAuth))

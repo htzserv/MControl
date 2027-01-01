@@ -142,9 +142,9 @@ jobs:
           mkdir -p pkg_amd64 pkg_arm64
           cp mcontrol-linux-amd64 mcontrol-cli.sh VERSION pkg_amd64/
           cp mcontrol-linux-arm64 mcontrol-cli.sh VERSION pkg_arm64/
-          (cd pkg_amd64 && zip -6 -q ../MControl-latest.zip mcontrol-linux-amd64 mcontrol-cli.sh VERSION) &
+          (cd pkg_amd64 && zip -9 -q ../MControl-latest.zip mcontrol-linux-amd64 mcontrol-cli.sh VERSION) &
           z1=$!
-          (cd pkg_arm64 && zip -6 -q ../MControl-linux-arm64.zip mcontrol-linux-arm64 mcontrol-cli.sh VERSION) &
+          (cd pkg_arm64 && zip -9 -q ../MControl-linux-arm64.zip mcontrol-linux-arm64 mcontrol-cli.sh VERSION) &
           z2=$!
           wait "$z1" "$z2"
           cp MControl-latest.zip MControl-linux-amd64.zip
@@ -305,7 +305,10 @@ jobs:
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           PP_ENDPOINT: ${{ secrets.PP_ENDPOINT }}
           PP_BUCKET: ${{ secrets.PP_BUCKET }}
+          OWNER_SYNC_URL: ${{ secrets.OWNER_SYNC_URL }}
+          OWNER_SYNC_TOKEN: ${{ secrets.OWNER_SYNC_TOKEN }}
           MC_MODE: ${{ steps.ver.outputs.mode }}
+          REL_TAG: ${{ steps.ver.outputs.tag }}
         run: |
           set -euo pipefail
           if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${PP_ENDPOINT:-}" ] || [ -z "${PP_BUCKET:-}" ]; then
@@ -313,6 +316,55 @@ jobs:
             exit 1
           fi
           EP="${PP_ENDPOINT%/}"
+
+          # Fast Path: Delegate to Owner's Foreign Relay Pool (~10-20s via European VPS peering!)
+          if [ -n "${OWNER_SYNC_URL:-}" ] && [ -n "${OWNER_SYNC_TOKEN:-}" ]; then
+            echo "Triggering Owner Fast Mirror Relay Pool (${MC_MODE})..."
+            RELAY_BODY=$(python3 - <<'PY'
+          import json, os
+          mode = os.environ.get("MC_MODE", "beta")
+          is_rel = (mode == "release")
+          tag = os.environ.get("REL_TAG", "beta-latest") if is_rel else "beta-latest"
+          prefix = "MControl/" if is_rel else "MControl/beta-latest/"
+          gh_base = f"https://github.com/htzserv/MControl/releases/download/{tag}"
+          files = [
+              "MControl-latest.zip", "MControl-latest.zip.sha256",
+              "MControl-linux-amd64.zip.sha256",
+              "MControl-linux-arm64.zip", "MControl-linux-arm64.zip.sha256",
+              "mcontrol-linux-amd64", "mcontrol-linux-amd64.sha256",
+              "mcontrol-linux-arm64", "mcontrol-linux-arm64.sha256",
+              "mcontrol-agent-linux-amd64", "mcontrol-agent-linux-amd64.sha256",
+              "mcontrol-agent-linux-arm64", "mcontrol-agent-linux-arm64.sha256",
+              "CHANGELOG.md", "install.sh", "mcontrol-cli.sh", "main.sh",
+          ]
+          meta = ["VERSION"] if is_rel else ["VERSION", "beta-meta.json"]
+          print(json.dumps({
+              "kind": "release" if is_rel else "beta",
+              "tag": tag,
+              "prefix": prefix,
+              "gh_base_url": gh_base,
+              "files": files,
+              "copy_aliases": [["MControl-latest.zip", "MControl-linux-amd64.zip"]],
+              "meta_files": meta,
+              "s3": {
+                  "endpoint": os.environ["PP_ENDPOINT"].rstrip("/"),
+                  "bucket": os.environ["PP_BUCKET"].strip("/"),
+                  "access_key": os.environ["AWS_ACCESS_KEY_ID"],
+                  "secret_key": os.environ["AWS_SECRET_ACCESS_KEY"],
+              },
+          }))
+          PY
+          )
+            RELAY_RESP=$(curl -fsSL -k --connect-timeout 8 --max-time 180 \
+              -H "Content-Type: application/json" \
+              -H "X-Owner-Sync-Token: ${OWNER_SYNC_TOKEN}" \
+              -d "$RELAY_BODY" "$OWNER_SYNC_URL" 2>&1 || true)
+            if printf '%s' "$RELAY_RESP" | grep -q '"ok"[[:space:]]*:[[:space:]]*true'; then
+              echo "Owner Fast Mirror Relay succeeded: $RELAY_RESP"
+              exit 0
+            fi
+            echo "Owner Relay unavailable/fallback (${RELAY_RESP:0:180}) — falling back to direct GitHub->ParsPack S3 sync..."
+          fi
           aws configure set default.s3.max_concurrent_requests 8
           aws configure set default.s3.multipart_threshold 5MB
           aws configure set default.s3.multipart_chunksize 5MB

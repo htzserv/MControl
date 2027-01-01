@@ -21763,9 +21763,121 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
                 <button type="button" class="set-nav-item sub-tab" data-pane="general" data-focus="logs" onclick="switchSubTab('general', this, 'logs')" title="Live Logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg><span data-sl="i_logs">Live Logs</span></button>
               </div>
             </div>
+
+            <div class="set-grp open" id="set-grp-owner" data-sgrp="owner" style="display:none;">
+              <button type="button" class="set-grp-h" onclick="toggleSettingsGroup('owner')">
+                <span class="set-grp-hl" style="color:var(--yellow, #f59e0b);"><span>Owner</span></span>
+                <span class="set-grp-hr"><span class="set-grp-cnt">1</span><svg class="set-grp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+              </button>
+              <div class="set-grp-body">
+                <button type="button" class="set-nav-item sub-tab" id="stab-owner-mirror" data-pane="owner-mirror" onclick="switchSubTab('owner-mirror', this)" title="ParsPack Mirror Relay &amp; Runners"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>ParsPack Relay</span></button>
+              </div>
+            </div>
           </aside>
 
           <div class="set-stage" id="set-stage">
+
+        <!-- Hidden Owner-Only Pane: Fast ParsPack Mirror Relay Pool & GitHub Self-Hosted Runners -->
+        <div id="sub-owner-mirror" class="sub-pane">
+          <div class="card sp">
+            <div class="toolbar" style="margin-bottom:10px;">
+              <div>
+                <h4 style="color:var(--yellow, #f59e0b); margin:0;">⚡ ParsPack Fast Mirror Relay Pool (Owner Only)</h4>
+                <div class="hint" style="margin:4px 0 0;">Use your own Foreign servers as a load-balanced S3 relay (~10–20s sync). ParsPack credentials are auto-synced from GitHub Actions — zero manual S3 setup needed.</div>
+              </div>
+              <span class="badge b-warn mono" id="om-s3-badge">Waiting for GitHub Sync</span>
+            </div>
+
+            <div class="row2" style="margin-bottom:10px;">
+              <label class="check" style="margin:0; padding:10px 12px; border-radius:10px; background:var(--row); border:1px solid var(--border);">
+                <input type="checkbox" id="om-enabled">
+                <span><b>Enable Fast Relay Pool</b> (Webhook + Manual Sync)</span>
+              </label>
+              <div class="field" style="margin:0;">
+                <label style="font-size:.74rem;">Load-Balance Strategy</label>
+                <select id="om-strategy">
+                  <option value="split">Load-Balance Split (Parallel across all selected servers)</option>
+                  <option value="failover">Failover (Fastest healthy server first)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field" style="margin-bottom:10px;">
+              <label>Select Foreign Relay Servers (1–4 Europe/Iran servers recommended)</label>
+              <div id="om-srv-list" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:7px; margin-top:6px;"></div>
+            </div>
+
+            <div style="padding:10px 12px; border-radius:10px; background:var(--row); border:1px solid var(--border); margin-bottom:10px;">
+              <div style="font-weight:700; font-size:.78rem; margin-bottom:6px; color:var(--accent);">GitHub Actions Secrets (add these 2 secrets once in Repo → Settings → Secrets → Actions)</div>
+              <div class="row2" style="gap:8px;">
+                <div class="field" style="margin:0;">
+                  <label style="font-size:.71rem;">OWNER_SYNC_URL</label>
+                  <div style="display:flex; gap:5px;">
+                    <input id="om-wh-url" class="mono" readonly style="font-size:.73rem;">
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="copyText($('om-wh-url').value, 'OWNER_SYNC_URL')">Copy</button>
+                  </div>
+                </div>
+                <div class="field" style="margin:0;">
+                  <label style="font-size:.71rem;">OWNER_SYNC_TOKEN</label>
+                  <div style="display:flex; gap:5px;">
+                    <input id="om-wh-tok" class="mono" readonly style="font-size:.73rem;">
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="copyText($('om-wh-tok').value, 'OWNER_SYNC_TOKEN')">Copy</button>
+                    <button type="button" class="btn btn-warn btn-sm" onclick="saveOwnerMirrorConfig(true)" title="Regenerate Token">↻</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <details style="margin-bottom:10px; padding:8px 11px; border-radius:10px; background:var(--row); border:1px dashed var(--border);">
+              <summary style="cursor:pointer; font-size:.76rem; color:var(--muted); font-weight:700;">Optional: Manual ParsPack S3 Override (not needed if GitHub Webhook runs once)</summary>
+              <div class="row2" style="margin-top:8px; gap:8px;">
+                <div class="field" style="margin:0;"><label style="font-size:.71rem;">S3 Endpoint</label><input id="om-s3-ep" class="mono" placeholder="Auto-filled from GitHub"></div>
+                <div class="field" style="margin:0;"><label style="font-size:.71rem;">Bucket</label><input id="om-s3-bk" class="mono" placeholder="Auto-filled from GitHub"></div>
+                <div class="field" style="margin:0;"><label style="font-size:.71rem;">Access Key</label><input id="om-s3-ak" type="password" class="mono" placeholder="(leave blank to keep)"></div>
+                <div class="field" style="margin:0;"><label style="font-size:.71rem;">Secret Key</label><input id="om-s3-sk" type="password" class="mono" placeholder="(leave blank to keep)"></div>
+              </div>
+            </details>
+
+            <div class="flexw" style="gap:8px; align-items:center;">
+              <button type="button" class="btn btn-primary btn-sm" id="om-save-btn" onclick="saveOwnerMirrorConfig(false)">Save Relay Settings</button>
+              <button type="button" class="btn btn-ok btn-sm" onclick="triggerOwnerMirrorSync('beta')">⚡ Sync Beta Now</button>
+              <button type="button" class="btn btn-ok btn-sm" onclick="triggerOwnerMirrorSync('release')">⚡ Sync Release Now</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="triggerOwnerMirrorSync('bundle')">⚡ Sync Bundle Now</button>
+            </div>
+
+            <div id="om-live-box" class="mc-live-prog-box" style="display:none; margin-top:10px;">
+              <div class="mc-live-prog-head"><span class="mc-live-prog-lbl" id="om-live-lbl">...</span><span class="badge b-iran mono" id="om-live-pct">0%</span></div>
+              <div class="mc-live-prog-track"><div class="mc-live-prog-fill is-busy" id="om-live-fill" style="width:0%"></div></div>
+            </div>
+            <div id="om-logs" style="margin-top:10px;"></div>
+          </div>
+
+          <div class="card sp">
+            <div class="toolbar" style="margin-bottom:8px;">
+              <div>
+                <h4 style="color:var(--accent); margin:0;">🤖 GitHub Self-Hosted Runners (Optional Model 2)</h4>
+                <div class="hint" style="margin:4px 0 0;">Install official GitHub Actions Runner (label: <code>parspack-sync</code>) on the selected Foreign servers above — no incoming webhook required.</div>
+              </div>
+              <a class="btn btn-ghost btn-sm" href="https://github.com/htzserv/MControl/settings/actions/runners/new" target="_blank" rel="noopener">Get Runner Token ↗</a>
+            </div>
+            <div class="row2" style="gap:8px; margin-bottom:10px;">
+              <div class="field" style="margin:0;">
+                <label style="font-size:.72rem;">GitHub Repo</label>
+                <input id="om-repo" class="mono" value="htzserv/MControl">
+              </div>
+              <div class="field" style="margin:0;">
+                <label style="font-size:.72rem;">Runner Registration Token</label>
+                <input id="om-reg-tok" type="password" class="mono" placeholder="Paste token from GitHub → Runners → New...">
+              </div>
+            </div>
+            <div class="flexw" style="gap:8px;">
+              <button type="button" class="btn btn-ghost btn-sm" id="om-rn-st-btn" onclick="runOwnerRunnerAction('status')">↻ Check Runner Status</button>
+              <button type="button" class="btn btn-primary btn-sm" id="om-rn-inst-btn" onclick="runOwnerRunnerAction('install')">+ Install Runner on Selected Servers</button>
+              <button type="button" class="btn btn-danger btn-sm" id="om-rn-rm-btn" onclick="runOwnerRunnerAction('uninstall')">Uninstall Runner</button>
+            </div>
+            <div id="om-runner-res" style="margin-top:10px;"></div>
+          </div>
+        </div>
 
         <!-- 0. All Sections & Quick-Access Bubbles (mirrors every top-bar tab & capability) -->
         <div id="sub-sections" class="sub-pane">
@@ -33498,6 +33610,7 @@ function switchSubTab(name, el, focusKey) {
   if (name === 'profiles') { loadProfiles(); }
   if (name === 'cf') { loadCloudflareStatus(false); }
   if (name === 'general') { loadSettings(); loadTLSStatus(); loadMasterCache(); }
+  if (name === 'owner-mirror') { loadOwnerMirrorPanel(); }
 }
 function openSettingsTab(subName) {
   const targetSub = subName || 'general';
@@ -40837,6 +40950,7 @@ function applyLicenseUI(lic) {
   if ($('lic-hwid')) $('lic-hwid').value = lic.hwid || '';
   if ($('btn-lic-clear')) $('btn-lic-clear').style.display = (lic.has_token && !lic.locked && !lic.tunnels_cut) ? 'inline-flex' : 'none';
   if ($('btn-open-owner-hub')) $('btn-open-owner-hub').style.display = ownerAllowed ? 'inline-flex' : 'none';
+  if ($('set-grp-owner')) $('set-grp-owner').style.display = ownerAllowed ? '' : 'none';
   renderBroadcastBanner(lic.broadcast);
 
   const tierMap = {
@@ -54362,6 +54476,178 @@ function mcCancelCleanAll() {
   _mcCleanResetCancel = true;
   _mcCleanResetPaused = false;
   mcCancelAllRunningTasks();
+}
+
+let _omPollTmr = null;
+let _omSelectedIDs = new Set();
+
+function renderOwnerMirrorServerList() {
+  const box = $('om-srv-list');
+  if (!box) return;
+  const srvs = (typeof SERVERS !== 'undefined' && Array.isArray(SERVERS) ? SERVERS : []).slice().sort((a, b) => {
+    const frA = a.role === 'foreign' ? 0 : 1, frB = b.role === 'foreign' ? 0 : 1;
+    if (frA !== frB) return frA - frB;
+    return String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' });
+  });
+  if (!srvs.length) {
+    box.innerHTML = '<div class="hint">No servers added yet.</div>';
+    return;
+  }
+  box.innerHTML = srvs.map(s => {
+    const chk = _omSelectedIDs.has(+s.id) ? 'checked' : '';
+    const on = s.status === 'online';
+    const cc = String(s.country_code || '').toUpperCase();
+    const fl = (cc && typeof flagSVG === 'function') ? flagSVG(cc) : '';
+    return `<label class="check" style="margin:0; padding:8px 10px; border-radius:10px; background:var(--row); border:1px solid ${_omSelectedIDs.has(+s.id) ? 'var(--accent)' : 'var(--border)'}; cursor:pointer; justify-content:space-between;">
+      <span style="display:inline-flex; align-items:center; gap:6px; min-width:0;">
+        <input type="checkbox" class="om-srv-chk" value="${s.id}" ${chk} onchange="if(this.checked)_omSelectedIDs.add(${s.id});else _omSelectedIDs.delete(${s.id}); renderOwnerMirrorServerList();">
+        <span style="width:7px;height:7px;border-radius:50%;background:${on ? 'var(--green,#10b981)' : 'var(--red,#ef4444)'};flex-shrink:0;"></span>
+        ${fl}
+        <strong style="font-size:.78rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(s.name)}</strong>
+      </span>
+      <span class="mono" style="font-size:.66rem; color:var(--muted); flex-shrink:0;">${esc(s.role === 'iran' ? 'IR' : (s.ping_ms || 'FR'))}</span>
+    </label>`;
+  }).join('');
+}
+
+function renderOwnerMirrorLogs(logs) {
+  const box = $('om-logs');
+  if (!box) return;
+  const list = Array.isArray(logs) ? logs : [];
+  if (!list.length) {
+    box.innerHTML = '<div class="hint" style="margin:0;">No relay sync runs recorded yet.</div>';
+    return;
+  }
+  box.innerHTML = '<div style="font-weight:700; font-size:.75rem; margin-bottom:5px; color:var(--muted);">Recent Relay Sync Runs</div>' +
+    list.slice(0, 6).map(e => {
+      const dt = e.at ? new Date(e.at * 1000).toLocaleString() : '';
+      return `<div class="mc-rb-row ${e.ok ? 'is-ok' : 'is-err'}" style="margin-bottom:5px; padding:7px 10px;">
+        <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+          <span class="badge ${e.ok ? 'b-ok' : 'b-err'} mono">${e.ok ? 'OK' : 'FAIL'}</span>
+          <strong class="mono">${esc(String(e.kind || '').toUpperCase())} (${esc(e.tag || '')})</strong>
+          <span class="mono" style="font-size:.7rem; color:var(--muted);">${esc((e.relays || []).join(' + ') || '—')}</span>
+        </div>
+        <div class="mono" style="font-size:.7rem; color:${e.ok ? 'var(--green,#10b981)' : 'var(--red,#ef4444)'};">
+          ${e.ok ? `${e.elapsed_sec}s · ↑${e.uploaded} · ↷${e.skipped}` : esc(String(e.error || 'Failed').slice(0, 80))} · <span style="color:var(--muted);">${esc(dt)}</span>
+        </div>
+      </div>`;
+    }).join('');
+}
+
+function paintOwnerMirrorLive(live) {
+  const box = $('om-live-box');
+  if (!box) return;
+  if (!live || (!live.running && !live.done)) { box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  const pct = Math.max(4, Math.min(100, live.percent || 0));
+  if ($('om-live-lbl')) $('om-live-lbl').textContent = live.stage || '...';
+  if ($('om-live-pct')) $('om-live-pct').textContent = pct + '%';
+  if ($('om-live-fill')) {
+    $('om-live-fill').style.width = pct + '%';
+    $('om-live-fill').className = 'mc-live-prog-fill ' + (live.running ? 'is-busy' : (live.ok ? 'is-ok' : 'is-err'));
+  }
+}
+
+async function loadOwnerMirrorPanel() {
+  const r = await api('api/owner/mirror/config').catch(() => null);
+  if (!r || !r.ok) return;
+  const cfg = r.config || {};
+  if ($('om-enabled')) $('om-enabled').checked = !!cfg.enabled;
+  if ($('om-strategy')) $('om-strategy').value = cfg.strategy || 'split';
+  if ($('om-wh-url')) $('om-wh-url').value = r.webhook_url || '';
+  if ($('om-wh-tok')) $('om-wh-tok').value = cfg.webhook_token || '';
+  if ($('om-repo')) $('om-repo').value = cfg.repo || 'htzserv/MControl';
+  if ($('om-s3-ep') && r.s3_endpoint) $('om-s3-ep').value = r.s3_endpoint;
+  if ($('om-s3-bk') && r.s3_bucket) $('om-s3-bk').value = r.s3_bucket;
+  if ($('om-s3-badge')) {
+    $('om-s3-badge').className = 'badge mono ' + (r.s3_ready ? 'b-ok' : 'b-warn');
+    $('om-s3-badge').textContent = r.s3_ready ? 'ParsPack S3 Auto-Synced ✓' : 'Auto-Syncs on 1st GitHub Push';
+  }
+  _omSelectedIDs = new Set((cfg.relay_server_ids || []).map(x => +x));
+  renderOwnerMirrorServerList();
+  renderOwnerMirrorLogs(r.logs);
+  paintOwnerMirrorLive(r.live);
+  if (r.live && r.live.running) startOwnerMirrorPoll();
+}
+
+function startOwnerMirrorPoll() {
+  if (_omPollTmr) clearInterval(_omPollTmr);
+  _omPollTmr = setInterval(async () => {
+    const r = await api('api/owner/mirror/sync/live').catch(() => null);
+    if (!r || !r.ok) return;
+    paintOwnerMirrorLive(r.live);
+    renderOwnerMirrorLogs(r.logs);
+    if (!r.live || !r.live.running) {
+      clearInterval(_omPollTmr); _omPollTmr = null;
+      if (r.live && r.live.done) toast(r.live.stage || 'Sync finished', !r.live.ok);
+    }
+  }, 1500);
+}
+
+async function saveOwnerMirrorConfig(regenTok) {
+  const btn = $('om-save-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const payload = {
+      enabled: !!($('om-enabled') && $('om-enabled').checked),
+      strategy: ($('om-strategy') && $('om-strategy').value) || 'split',
+      relay_server_ids: Array.from(_omSelectedIDs),
+      regenerate_token: !!regenTok,
+      repo: ($('om-repo') && $('om-repo').value.trim()) || 'htzserv/MControl',
+      s3_endpoint: ($('om-s3-ep') && $('om-s3-ep').value.trim()) || '',
+      s3_bucket: ($('om-s3-bk') && $('om-s3-bk').value.trim()) || '',
+      s3_access_key: ($('om-s3-ak') && $('om-s3-ak').value.trim()) || '',
+      s3_secret_key: ($('om-s3-sk') && $('om-s3-sk').value.trim()) || ''
+    };
+    const r = await api('api/owner/mirror/config', 'POST', payload);
+    if (r && r.ok) {
+      toast(regenTok ? 'New webhook token generated & saved' : 'Owner Mirror Relay settings saved');
+      if ($('om-s3-ak')) $('om-s3-ak').value = '';
+      if ($('om-s3-sk')) $('om-s3-sk').value = '';
+      loadOwnerMirrorPanel();
+    } else {
+      toast((r && r.error) || 'Failed to save', true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function triggerOwnerMirrorSync(kind) {
+  if (!_omSelectedIDs.size) { toast('Select at least one Foreign Relay server first', true); return; }
+  await saveOwnerMirrorConfig(false);
+  const r = await api('api/owner/mirror/sync', 'POST', { kind }, 15000);
+  if (r && r.ok) {
+    toast('Fast ParsPack sync started via relay pool');
+    startOwnerMirrorPoll();
+  } else {
+    toast((r && r.error) || 'Sync failed to start', true);
+  }
+}
+
+async function runOwnerRunnerAction(action) {
+  if (!_omSelectedIDs.size) { toast('Select at least one Foreign server above', true); return; }
+  const regTok = ($('om-reg-tok') && $('om-reg-tok').value.trim()) || '';
+  if (action === 'install' && !regTok) { toast('Paste GitHub Runner Registration Token first', true); return; }
+  const box = $('om-runner-res');
+  if (box) box.innerHTML = '<div class="hint">Running ' + esc(action) + ' on selected server(s)...</div>';
+  const r = await api('api/owner/mirror/runner', 'POST', {
+    action,
+    server_ids: Array.from(_omSelectedIDs),
+    reg_token: regTok,
+    repo: ($('om-repo') && $('om-repo').value.trim()) || 'htzserv/MControl'
+  }, 140000);
+  if (!r || !r.ok) {
+    if (box) box.innerHTML = `<div class="hint" style="color:var(--red);">${esc((r && r.error) || 'Failed')}</div>`;
+    return;
+  }
+  const rows = r.results || [];
+  if (box) {
+    box.innerHTML = rows.map(x => `<div class="mc-rb-row ${x.ok ? (x.active ? 'is-ok' : '') : 'is-err'}" style="margin-bottom:5px; padding:7px 10px;">
+      <strong>${esc(x.name)}</strong>
+      <span class="mono" style="font-size:.73rem; color:${x.active ? 'var(--green,#10b981)' : (x.ok ? 'var(--muted)' : 'var(--red,#ef4444)')};">${esc(x.message)}</span>
+    </div>`).join('');
+  }
 }
 
 function openCleanResetAllModal() {

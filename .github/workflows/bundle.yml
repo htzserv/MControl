@@ -950,6 +950,8 @@ jobs:
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           PP_ENDPOINT: ${{ secrets.PP_ENDPOINT }}
           PP_BUCKET: ${{ secrets.PP_BUCKET }}
+          OWNER_SYNC_URL: ${{ secrets.OWNER_SYNC_URL }}
+          OWNER_SYNC_TOKEN: ${{ secrets.OWNER_SYNC_TOKEN }}
         run: |
           set -euo pipefail
           if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${PP_ENDPOINT:-}" ] || [ -z "${PP_BUCKET:-}" ]; then
@@ -957,6 +959,34 @@ jobs:
             exit 0
           fi
           EP="${PP_ENDPOINT%/}"
+          if [ -n "${OWNER_SYNC_URL:-}" ] && [ -n "${OWNER_SYNC_TOKEN:-}" ]; then
+            echo "Triggering Owner Fast Mirror Relay Pool (bundle-latest)..."
+            RELAY_BODY=$(python3 - <<'PY'
+          import json, os
+          print(json.dumps({
+              "kind": "bundle",
+              "tag": "bundle-latest",
+              "prefix": "MControl/",
+              "gh_base_url": "https://github.com/htzserv/MControl/releases/download/bundle-latest",
+              "s3": {
+                  "endpoint": os.environ["PP_ENDPOINT"].rstrip("/"),
+                  "bucket": os.environ["PP_BUCKET"].strip("/"),
+                  "access_key": os.environ["AWS_ACCESS_KEY_ID"],
+                  "secret_key": os.environ["AWS_SECRET_ACCESS_KEY"],
+              },
+          }))
+          PY
+          )
+            RELAY_RESP=$(curl -fsSL -k --connect-timeout 8 --max-time 240 \
+              -H "Content-Type: application/json" \
+              -H "X-Owner-Sync-Token: ${OWNER_SYNC_TOKEN}" \
+              -d "$RELAY_BODY" "$OWNER_SYNC_URL" 2>&1 || true)
+            if printf '%s' "$RELAY_RESP" | grep -q '"ok"[[:space:]]*:[[:space:]]*true'; then
+              echo "Owner Fast Bundle Relay succeeded: $RELAY_RESP"
+              exit 0
+            fi
+            echo "Owner Relay unavailable/fallback (${RELAY_RESP:0:180}) — falling back to direct GitHub->ParsPack S3 sync..."
+          fi
           aws configure set default.s3.max_concurrent_requests 8
           aws configure set default.s3.multipart_threshold 5MB
           aws configure set default.s3.multipart_chunksize 5MB
