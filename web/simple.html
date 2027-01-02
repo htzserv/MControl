@@ -3097,6 +3097,19 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
             <span style="font-size:.77rem; font-weight:700;" id="wupd-beta-lbl">نسخه‌های بتا (Rolling Beta)</span>
             <input type="checkbox" id="wupd-beta-toggle" onchange="waToggleBeta(this.checked)">
           </label>
+          <label class="wa-check-row" style="margin:6px 0 8px; padding:8px 10px; border-radius:11px; background:var(--surface2); border:1px solid var(--border);">
+            <span style="font-size:.77rem; font-weight:700;" id="wupd-off-lbl" data-i="wupd_off_lbl">نصب آفلاین (فایل کامل tar.gz)</span>
+            <input type="checkbox" id="wupd-offline-toggle" onchange="waToggleOfflineUpdate(this.checked)">
+          </label>
+          <div id="wupd-offline-box" class="hidden" style="margin-bottom:10px; padding:10px; border-radius:12px; background:var(--surface2); border:1px dashed var(--accent);">
+            <input type="file" id="wupd-offline-file" accept=".tar.gz,.tgz,.tar,.zip,application/gzip,application/x-gzip,application/zip" style="display:none;" onchange="waOnOfflineFilePicked(this)">
+            <button type="button" class="wa-btn sm" style="width:100%; margin-bottom:7px;" onclick="$('wupd-offline-file') && $('wupd-offline-file').click()" id="wupd-off-pick-btn">
+              <span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>
+              <span id="wupd-off-pick-lbl" data-i="wupd_off_pick">انتخاب فایل .tar.gz / .zip</span>
+            </button>
+            <div id="wupd-off-meta" class="mono hidden" style="font-size:.69rem; color:var(--green); margin-bottom:7px; word-break:break-all;"></div>
+            <button type="button" class="wa-btn ok sm" style="width:100%;" id="wupd-offline-btn" onclick="waUploadOfflinePackage()" disabled data-i="wupd_off_install">نصب فایل آفلاین (.tar.gz)</button>
+          </div>
           <div class="wa-row" style="gap:6px; margin-bottom:6px;">
             <button type="button" class="wa-btn sm" onclick="waCheckUpdate()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span><span data-i="btn_chk_upd">بررسی نسخه جدید</span></button>
             <button type="button" class="wa-btn pri sm hidden" id="wupd-apply-btn" onclick="waApplyUpdate()"><span class="wa-vi" aria-hidden="true" style="width:14px;height:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span><span data-i="btn_inst_upd">نصب آپدیت</span></button>
@@ -4405,7 +4418,7 @@ const I18N = {
   mon_bot_ssl: 'هشدار انقضای SSL', mon_bot_ssld: 'روز قبل از انقضا', pub_st_t: 'صفحه عمومی وضعیت (/status)', pub_st_en: 'فعال‌سازی صفحه عمومی بدون لاگین', pub_st_title: 'عنوان صفحه', pub_st_thm: 'تم صفحه',
   hl_alert_note: 'حالت پایدار Alert-Only: ریستارت خودکار تانل غیرفعال است و فقط در قطعی واقعی هشدار تلگرام ارسال می‌شود.', rep_on: 'فعال (طبق بازه بات مانیتور)',
     m_benchmark: 'بنچمارک و تست سرعت', m_monitors: 'مانیتورینگ و آپتایم', m_outbound: 'اوتباند (Xray Core)', m_domains: 'دامنه‌ها و Cloud DNS',
-    m_healer: 'هیلر هوشمند تانل‌ها', m_toolbox: 'تولباکس (DNS و میرور)', tb_targets: 'سرورهای انتخابی', tb_all_on: 'همه آنلاین', tb_ir_only: 'ایران', tb_fr_only: 'خارج', tb_run_ap: 'اجرای بهینه‌سازی خودکار (Auto-Pilot)', tb_bench_node: 'سرور مرجع بنچمارک', tb_bench_dns: 'تست سرعت DNS', tb_bench_mir: 'تست سرعت میرورهای APT', tb_apply_custom: 'اعمال دستی روی سرورهای انتخابی', btn_probe: 'بررسی وضعیت', m_terminal: 'ترمینال و SFTP (Termius)', m_storage: 'استوریج باکس',
+    m_healer: 'هیلر هوشمند تانل‌ها', m_toolbox: 'تولباکس (DNS و میرور)', tb_targets: 'سرورهای انتخابی', tb_all_on: 'همه آنلاین', tb_ir_only: 'ایران', tb_fr_only: 'خارج', tb_run_ap: 'اجرای بهینه‌سازی خودکار (Auto-Pilot)', tb_bench_node: 'سرور مرجع بنچمارک', tb_bench_dns: 'تست سرعت DNS', tb_bench_mir: 'تست سرعت میرورهای APT', tb_apply_custom: 'اعمال دستی روی سرورهای انتخابی', btn_probe: 'بررسی وضعیت', wupd_off_lbl: 'نصب آفلاین (فایل کامل tar.gz)', wupd_off_pick: 'انتخاب فایل .tar.gz / .zip', wupd_off_install: 'نصب فایل آفلاین (.tar.gz)', m_terminal: 'ترمینال و SFTP (Termius)', m_storage: 'استوریج باکس',
     m_backup: 'بکاپ و ریستور', m_updates: 'لایسنس و بروزرسانی', m_settings: 'تنظیمات و امنیت',
     sw_test: 'رابط جدید (تست)', test_short: 'تست', ui_test_lbl: 'رابط کاربری جدید (تست)',
     sw_desktop: 'باز کردن نسخه کامل دسکتاپ', desk_short: 'نسخه دسکتاپ', logout: 'خروج از حساب',
@@ -4509,7 +4522,7 @@ const I18N = {
   mon_bot_ssl: 'SSL Expiry Warning', mon_bot_ssld: 'Warn Days Before', pub_st_t: 'Public Status Page (/status)', pub_st_en: 'Enable Login-Free /status Page', pub_st_title: 'Page Title', pub_st_thm: 'Page Theme',
   hl_alert_note: 'Alert-Only Stability Mode: automatic restarts are disabled; Telegram alerts fire only on confirmed outages.', rep_on: 'Enabled (uses Monitor Bot interval)',
     m_benchmark: 'Speed & Engine Benchmark', m_monitors: 'Uptime & Monitors', m_outbound: 'Outbound (Xray Core)', m_domains: 'Domains & Cloud DNS',
-    m_healer: 'Tunnel Auto-Healer', m_toolbox: 'Toolbox (DNS & Mirror)', tb_targets: 'Target Servers', tb_all_on: 'All Online', tb_ir_only: 'Iran', tb_fr_only: 'Foreign', tb_run_ap: 'Run Auto-Pilot Optimization', tb_bench_node: 'Benchmark Server', tb_bench_dns: 'Benchmark DNS', tb_bench_mir: 'Benchmark APT Mirrors', tb_apply_custom: 'Apply Custom to Selected', btn_probe: 'Probe Status', m_terminal: 'Terminal & SFTP (Termius)', m_storage: 'Storage Box',
+    m_healer: 'Tunnel Auto-Healer', m_toolbox: 'Toolbox (DNS & Mirror)', tb_targets: 'Target Servers', tb_all_on: 'All Online', tb_ir_only: 'Iran', tb_fr_only: 'Foreign', tb_run_ap: 'Run Auto-Pilot Optimization', tb_bench_node: 'Benchmark Server', tb_bench_dns: 'Benchmark DNS', tb_bench_mir: 'Benchmark APT Mirrors', tb_apply_custom: 'Apply Custom to Selected', btn_probe: 'Probe Status', wupd_off_lbl: 'Offline Install (Full .tar.gz)', wupd_off_pick: 'Select .tar.gz / .zip File', wupd_off_install: 'Install Offline Package (.tar.gz)', m_terminal: 'Terminal & SFTP (Termius)', m_storage: 'Storage Box',
     m_backup: 'Backup & Restore', m_updates: 'License & Updates', m_settings: 'Settings & Security',
     sw_test: 'New Interface (Test)', test_short: 'Test UI', ui_test_lbl: 'New Network UI (Test)',
     sw_desktop: 'Open Full Desktop Panel', desk_short: 'Desktop UI', logout: 'Sign Out',
@@ -9515,6 +9528,32 @@ async function waApplyUpdate(explicitSource) {
     return;
   }
   toast(lang === 'fa' ? 'آپدیت شروع شد...' : 'Update started...');
+  waStartUpdatePoll();
+}
+function waToggleOfflineUpdate(checked) {
+  const on = !!checked;
+  if ($('wupd-offline-box')) $('wupd-offline-box').classList.toggle('hidden', !on);
+  if (!on) {
+    if ($('wupd-offline-file')) $('wupd-offline-file').value = '';
+    if ($('wupd-off-meta')) { $('wupd-off-meta').classList.add('hidden'); $('wupd-off-meta').textContent = ''; }
+    if ($('wupd-offline-btn')) $('wupd-offline-btn').disabled = true;
+  }
+}
+function waOnOfflineFilePicked(inp) {
+  const f = inp && inp.files && inp.files[0];
+  if (!f) {
+    if ($('wupd-off-meta')) $('wupd-off-meta').classList.add('hidden');
+    if ($('wupd-offline-btn')) $('wupd-offline-btn').disabled = true;
+    return;
+  }
+  const sz = f.size >= 1048576 ? ((f.size / 1048576).toFixed(2) + ' MB') : ((f.size / 1024).toFixed(1) + ' KB');
+  if ($('wupd-off-meta')) {
+    $('wupd-off-meta').textContent = `${f.name} (${sz})`;
+    $('wupd-off-meta').classList.remove('hidden');
+  }
+  if ($('wupd-offline-btn')) $('wupd-offline-btn').disabled = false;
+}
+function waStartUpdatePoll() {
   if (_updPoll) clearInterval(_updPoll);
   let netErrs = 0;
   _updPoll = setInterval(async () => {
@@ -9551,6 +9590,7 @@ async function waApplyUpdate(explicitSource) {
           setTimeout(() => location.reload(), 3000);
         } else {
           _waSetUpdBtnsDisabled(false);
+          if ($('wupd-offline-btn')) $('wupd-offline-btn').disabled = false;
           const err = j.error || (lang === 'fa' ? 'بروزرسانی ناموفق بود' : 'Update failed');
           if ($('wupd-info')) $('wupd-info').textContent = err;
           if ($('wupd-stage')) $('wupd-stage').textContent = err;
@@ -9565,6 +9605,62 @@ async function waApplyUpdate(explicitSource) {
       }
     }
   }, 650);
+}
+async function waUploadOfflinePackage() {
+  const inp = $('wupd-offline-file');
+  const f = inp && inp.files && inp.files[0];
+  if (!f) { toast(lang === 'fa' ? 'ابتدا فایل tar.gz را انتخاب کنید' : 'Select a .tar.gz file first', true); return; }
+  const ok = await waConfirm(
+    lang === 'fa' ? `نصب آفلاین با فایل «${f.name}» شروع شود؟` : `Install offline package "${f.name}"?`,
+    { title: lang === 'fa' ? 'نصب آفلاین پنل' : 'Offline Panel Update' }
+  );
+  if (!ok) return;
+  _waSetUpdBtnsDisabled(true);
+  if ($('wupd-offline-btn')) $('wupd-offline-btn').disabled = true;
+  if ($('wupd-prog-wrap')) $('wupd-prog-wrap').classList.remove('hidden');
+  if ($('wupd-stage')) $('wupd-stage').textContent = lang === 'fa' ? `در حال آپلود ${f.name}...` : `Uploading ${f.name}...`;
+  if ($('wupd-pct')) $('wupd-pct').textContent = '3%';
+  if ($('wupd-bar')) $('wupd-bar').style.width = '3%';
+  if ($('wupd-logs')) $('wupd-logs').textContent = '';
+  try {
+    const fd = new FormData();
+    fd.append('file', f, f.name);
+    const r = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', 'api/update/upload', true);
+      if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) {
+          const up = Math.round((e.loaded / e.total) * 100);
+          const bp = Math.max(4, Math.min(45, Math.round(up * 0.45)));
+          if ($('wupd-pct')) $('wupd-pct').textContent = bp + '%';
+          if ($('wupd-bar')) $('wupd-bar').style.width = bp + '%';
+          if ($('wupd-stage')) $('wupd-stage').textContent = (lang === 'fa' ? 'آپلود بسته آفلاین: ' : 'Uploading offline package: ') + up + '%';
+        }
+      };
+      xhr.onload = () => {
+        try { resolve(JSON.parse(xhr.responseText || '{}')); }
+        catch (_) { resolve({ ok: false, error: 'HTTP ' + xhr.status }); }
+      };
+      xhr.onerror = () => reject(new Error('Network error'));
+      xhr.send(fd);
+    });
+    if (!r || !r.ok) {
+      const msg = (r && r.error) || (lang === 'fa' ? 'نصب آفلاین ناموفق بود' : 'Offline update failed');
+      if ($('wupd-info')) $('wupd-info').textContent = msg;
+      if ($('wupd-stage')) $('wupd-stage').textContent = msg;
+      toast(msg, true);
+      _waSetUpdBtnsDisabled(false);
+      if ($('wupd-offline-btn')) $('wupd-offline-btn').disabled = false;
+      return;
+    }
+    toast(lang === 'fa' ? 'آپلود کامل شد — در حال استخراج و نصب...' : 'Uploaded — extracting & installing...');
+    waStartUpdatePoll();
+  } catch (e) {
+    toast(lang === 'fa' ? 'خطای شبکه هنگام آپلود' : 'Network error during upload', true);
+    _waSetUpdBtnsDisabled(false);
+    if ($('wupd-offline-btn')) $('wupd-offline-btn').disabled = false;
+  }
 }
 
 /* ── Drawer: Telegram Bot ── */

@@ -2783,19 +2783,36 @@ func (h *Handler) handleUpdateRemote(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleUpdateUpload(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, 140<<20)
+	r.Body = http.MaxBytesReader(w, r.Body, 350<<20)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		fail(w, http.StatusBadRequest, "failed to parse upload")
+		fail(w, http.StatusBadRequest, "failed to parse upload (max 350MB)")
 		return
 	}
-	file, _, err := r.FormFile("file")
+	file, hdr, err := r.FormFile("file")
 	if err != nil {
-		fail(w, http.StatusBadRequest, "zip file is required")
+		fail(w, http.StatusBadRequest, "update package (.tar.gz / .zip) is required")
 		return
 	}
 	defer file.Close()
 
-	tmpFile, err := os.CreateTemp("", "mcontrol-upload-*.zip")
+	origName := "offline-package.tar.gz"
+	if hdr != nil && strings.TrimSpace(hdr.Filename) != "" {
+		origName = filepath.Base(strings.TrimSpace(hdr.Filename))
+	}
+	suffix := ".pkg"
+	lowName := strings.ToLower(origName)
+	switch {
+	case strings.HasSuffix(lowName, ".tar.gz"):
+		suffix = ".tar.gz"
+	case strings.HasSuffix(lowName, ".tgz"):
+		suffix = ".tgz"
+	case strings.HasSuffix(lowName, ".tar"):
+		suffix = ".tar"
+	case strings.HasSuffix(lowName, ".zip"):
+		suffix = ".zip"
+	}
+
+	tmpFile, err := os.CreateTemp("", "mcontrol-offline-*"+suffix)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err.Error())
 		return
@@ -2810,13 +2827,14 @@ func (h *Handler) handleUpdateUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	tmpFile.Close()
 
-	log.Printf("manual ZIP update uploaded by %s", r.Header.Get("X-MC-User"))
+	log.Printf("offline update uploaded by %s (file=%s)", r.Header.Get("X-MC-User"), origName)
+	h.logAudit(r.Header.Get("X-MC-User"), r.Method, r.URL.Path, "offline-upload="+origName)
 	bakDone := make(chan struct{})
 	go func() {
 		defer close(bakDone)
-		h.maybeSendPreUpdateBackup("manual-zip")
+		h.maybeSendPreUpdateBackup("offline-pkg")
 	}()
-	err = updater.StartZipUpdate(tmpPath, func() {
+	err = updater.StartOfflinePackageUpdate(tmpPath, origName, func() {
 		select {
 		case <-bakDone:
 		case <-time.After(8 * time.Second):

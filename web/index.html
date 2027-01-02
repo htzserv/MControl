@@ -20176,6 +20176,51 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
   padding: 6px 9px;
 }
 
+
+/* ── Offline .tar.gz Panel Update Dropzone ── */
+.upd-off-wrap {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--row);
+  border: 1.2px solid var(--border);
+  transition: border-color .16s ease, background .16s ease;
+}
+.upd-off-wrap.is-open {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: color-mix(in srgb, var(--accent) 5%, var(--row));
+}
+.upd-off-drop {
+  margin-top: 10px;
+  padding: 14px 12px;
+  border-radius: 12px;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 48%, var(--border));
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.upd-off-drop:hover, .upd-off-drop.is-drag {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+.upd-off-file-pill {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--green, #10b981) 10%, var(--row));
+  border: 1px solid color-mix(in srgb, var(--green, #10b981) 36%, var(--border));
+  font-size: .74rem;
+  color: var(--text);
+  max-width: 100%;
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-te-v2="1" data-te-style="glass" data-te-corners="pill" data-te-navpos="top" data-te-navmodel="floating" data-te-navcompact="0">
@@ -21540,6 +21585,39 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
             <input type="checkbox" id="upd-beta-toggle" onchange="toggleBetaFromUpdateModal(this.checked)">
             <span>Enable Rolling Beta Builds (test latest commits before official release)</span>
           </label>
+        </div>
+        <!-- Offline Install (.tar.gz) Toggle inside Update Modal -->
+        <div class="upd-off-wrap" id="upd-offline-wrap">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <label class="check" style="margin:0; font-weight:700;">
+              <input type="checkbox" id="upd-offline-toggle" onchange="toggleOfflineUpdateBox(this.checked)">
+              <span id="upd-offline-toggle-lbl">Offline Install (Upload full .tar.gz package)</span>
+            </label>
+            <span class="badge b-foreign mono" style="font-size:.64rem;">.tar.gz / .zip</span>
+          </div>
+          <div id="upd-offline-box" style="display:none;">
+            <input type="file" id="upd-zip-file" accept=".tar.gz,.tgz,.tar,.zip,application/gzip,application/x-gzip,application/zip" style="display:none;" onchange="onOfflinePkgSelected(this)">
+            <div class="upd-off-drop" id="upd-offline-drop" onclick="$('upd-zip-file') && $('upd-zip-file').click()"
+                 ondragover="event.preventDefault(); this.classList.add('is-drag');"
+                 ondragleave="this.classList.remove('is-drag');"
+                 ondrop="onOfflinePkgDrop(event)">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <div style="font-size:.78rem; font-weight:700;" id="upd-offline-drop-lbl">Click or drop full MControl .tar.gz package here</div>
+              <div class="hint" style="margin:0; font-size:.7rem;" id="upd-offline-drop-sub">Supports full release .tar.gz (binary + CLI + agent), source .tar.gz, .tgz, .zip, or raw Linux binary (max 350MB)</div>
+              <div class="upd-off-file-pill mono" id="upd-offline-file-pill">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--green,#10b981); flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span id="upd-offline-fname" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+                <span id="upd-offline-fsize" style="color:var(--muted); flex-shrink:0;"></span>
+              </div>
+            </div>
+            <div class="flexw" style="gap:8px; margin-top:10px; justify-content:flex-end;">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="clearOfflinePkgSelection()" id="btn-offline-clear" style="display:none;">Clear</button>
+              <button type="button" class="btn btn-ok btn-sm" id="btn-zip-upd" onclick="uploadZip()" disabled>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span id="btn-zip-upd-lbl">Install Offline Package</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <div class="tun-sec" id="upd-cl-card" style="display:none; margin-top:10px;">
@@ -33664,6 +33742,7 @@ function openUpdateModal() {
   if ($('upd-beta-toggle') && SETTINGS) {
     $('upd-beta-toggle').checked = !!SETTINGS.beta_builds;
   }
+  syncOfflineUpdateLabels();
   $('update-modal').classList.add('active');
   checkUpdates(false);
 }
@@ -33680,10 +33759,64 @@ async function toggleBetaFromUpdateModal(enabled) {
   }
 }
 
+function syncOfflineUpdateLabels() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const setT = (id, en, f) => { const el = $(id); if (el) el.textContent = fa ? f : en; };
+  setT('upd-offline-toggle-lbl', 'Offline Install (Upload full .tar.gz package)', 'نصب آفلاین (آپلود فایل کامل tar.gz)');
+  setT('upd-offline-drop-lbl', 'Click or drop full MControl .tar.gz package here', 'فایل کامل tar.gz پنل را اینجا بکشید یا برای انتخاب کلیک کنید');
+  setT('upd-offline-drop-sub', 'Supports full release .tar.gz (binary + CLI + agent), source .tar.gz, .tgz, .zip, or raw Linux binary (max 350MB)', 'پشتیبانی از فایل کامل .tar.gz (باینری + CLI + ایجنت)، سورس .tar.gz، فایل .zip یا باینری لینوکس (حداکثر ۳۵۰ مگابایت)');
+  setT('btn-zip-upd-lbl', 'Install Offline Package', 'نصب فایل آفلاین (.tar.gz)');
+  setT('btn-offline-clear', 'Clear', 'پاک‌سازی');
+}
+window._offlineUpdFile = null;
+function fmtOfflineSize(b) {
+  if (!b || b <= 0) return '0 B';
+  if (b >= 1048576) return (b / 1048576).toFixed(2) + ' MB';
+  if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+  return b + ' B';
+}
+function toggleOfflineUpdateBox(checked) {
+  syncOfflineUpdateLabels();
+  const on = !!checked;
+  if ($('upd-offline-box')) $('upd-offline-box').style.display = on ? 'block' : 'none';
+  if ($('upd-offline-wrap')) $('upd-offline-wrap').classList.toggle('is-open', on);
+  if (!on) clearOfflinePkgSelection();
+}
+function setOfflinePkgFile(file) {
+  window._offlineUpdFile = file || null;
+  const pill = $('upd-offline-file-pill');
+  const btn = $('btn-zip-upd');
+  const clr = $('btn-offline-clear');
+  if (file) {
+    if ($('upd-offline-fname')) $('upd-offline-fname').textContent = file.name;
+    if ($('upd-offline-fsize')) $('upd-offline-fsize').textContent = '(' + fmtOfflineSize(file.size) + ')';
+    if (pill) pill.style.display = 'inline-flex';
+    if (btn) btn.disabled = false;
+    if (clr) clr.style.display = '';
+  } else {
+    if (pill) pill.style.display = 'none';
+    if (btn) btn.disabled = true;
+    if (clr) clr.style.display = 'none';
+  }
+}
+function onOfflinePkgSelected(inp) {
+  if (!inp || !inp.files || !inp.files[0]) { setOfflinePkgFile(null); return; }
+  setOfflinePkgFile(inp.files[0]);
+}
+function onOfflinePkgDrop(ev) {
+  ev.preventDefault();
+  if ($('upd-offline-drop')) $('upd-offline-drop').classList.remove('is-drag');
+  const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+  if (f) setOfflinePkgFile(f);
+}
+function clearOfflinePkgSelection() {
+  if ($('upd-zip-file')) $('upd-zip-file').value = '';
+  setOfflinePkgFile(null);
+}
 function onOfflineZipPicked() {
   const inp = $('upd-zip-file');
   if (!inp || !inp.files || !inp.files[0]) return;
-  uploadZip();
+  setOfflinePkgFile(inp.files[0]);
 }
 
 function openQuickUpdateModal() {
@@ -33789,17 +33922,52 @@ async function runRemoteUpdate(source) {
   if (res.ok) startUpdatePolling(); else { toast(res.error || t('upd_failed'), true); showUpdateProgress(0, t('upd_failed'), res.error || '', 'FAILED'); }
 }
 async function uploadZip() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
   const inp = $('upd-zip-file');
-  if (!inp.files || !inp.files[0]) { toast(t('restore_pick'), true); return; }
-  if (!confirm(t('confirm_update', { s: 'ZIP' }))) return;
-  const btn = $('btn-zip-upd'); if (btn) btn.disabled = true;
-  showUpdateProgress(8, t('upd_starting', { s: 'ZIP' }), null, 'UPLOADING');
+  const file = window._offlineUpdFile || (inp && inp.files && inp.files[0]);
+  if (!file) { toast(fa ? 'ابتدا فایل tar.gz یا zip را انتخاب کنید' : 'Select a .tar.gz or .zip package first', true); return; }
+  if (!confirm(fa ? `آپدیت آفلاین پنل با فایل «${file.name}» شروع شود؟` : `Start offline panel update using "${file.name}"?`)) return;
+  const btn = $('btn-zip-upd');
+  if (btn) btn.disabled = true;
+  showUpdateProgress(3, fa ? `در حال آپلود ${file.name}...` : `Uploading ${file.name}...`, [fa ? `آپلود فایل آفلاین: ${file.name} (${fmtOfflineSize(file.size)})` : `Uploading offline package: ${file.name} (${fmtOfflineSize(file.size)})`], 'UPLOADING');
   try {
-    const fd = new FormData(); fd.append('file', inp.files[0]);
-    const r = await fetch('api/update/upload', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
-    const j = await r.json();
-    if (j.ok) startUpdatePolling(); else { toast(j.error || t('upd_failed'), true); btn.disabled = false; }
-  } catch (e) { toast(t('err_network'), true); btn.disabled = false; }
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    const j = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', 'api/update/upload', true);
+      if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) {
+          const upPct = Math.round((e.loaded / e.total) * 100);
+          const barPct = Math.max(4, Math.min(45, Math.round(upPct * 0.45)));
+          const lbl = fa
+            ? `در حال آپلود بسته آفلاین... ${upPct}% (${fmtOfflineSize(e.loaded)} / ${fmtOfflineSize(e.total)})`
+            : `Uploading offline package... ${upPct}% (${fmtOfflineSize(e.loaded)} / ${fmtOfflineSize(e.total)})`;
+          showUpdateProgress(barPct, lbl, null, 'UPLOADING');
+        }
+      };
+      xhr.onload = () => {
+        try { resolve(JSON.parse(xhr.responseText || '{}')); }
+        catch (_) { resolve({ ok: false, error: 'Invalid server response (' + xhr.status + ')' }); }
+      };
+      xhr.onerror = () => reject(new Error('network'));
+      xhr.send(fd);
+    });
+    if (j && j.ok) {
+      showUpdateProgress(48, fa ? 'آپلود کامل شد — در حال استخراج و نصب...' : 'Upload complete — extracting & installing...', null, 'INSTALLING');
+      startUpdatePolling();
+    } else {
+      const errMsg = (j && j.error) || t('upd_failed');
+      toast(errMsg, true);
+      showUpdateProgress(0, errMsg, [errMsg], 'FAILED');
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    toast(t('err_network'), true);
+    showUpdateProgress(0, t('err_network'), [t('err_network')], 'FAILED');
+    if (btn) btn.disabled = false;
+  }
 }
 
 /* ═══════════════ settings, password, backup ═══════════════ */

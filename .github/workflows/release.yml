@@ -140,17 +140,22 @@ jobs:
           set -euo pipefail
           cd dist
           mkdir -p pkg_amd64 pkg_arm64
-          cp mcontrol-linux-amd64 mcontrol-cli.sh VERSION pkg_amd64/
-          cp mcontrol-linux-arm64 mcontrol-cli.sh VERSION pkg_arm64/
+          cp mcontrol-linux-amd64 mcontrol-agent-linux-amd64 mcontrol-cli.sh install.sh VERSION CHANGELOG.md pkg_amd64/
+          cp mcontrol-linux-arm64 mcontrol-agent-linux-arm64 mcontrol-cli.sh install.sh VERSION CHANGELOG.md pkg_arm64/
           (cd pkg_amd64 && zip -9 -q ../MControl-latest.zip mcontrol-linux-amd64 mcontrol-cli.sh VERSION) &
           z1=$!
           (cd pkg_arm64 && zip -9 -q ../MControl-linux-arm64.zip mcontrol-linux-arm64 mcontrol-cli.sh VERSION) &
           z2=$!
-          wait "$z1" "$z2"
+          (tar -czf MControl-latest.tar.gz -C pkg_amd64 .) &
+          t1=$!
+          (tar -czf MControl-linux-arm64.tar.gz -C pkg_arm64 .) &
+          t2=$!
+          wait "$z1" "$z2" "$t1" "$t2"
           cp MControl-latest.zip MControl-linux-amd64.zip
+          cp MControl-latest.tar.gz MControl-linux-amd64.tar.gz
           rm -rf pkg_amd64 pkg_arm64
 
-          for f in MControl-latest.zip MControl-linux-amd64.zip MControl-linux-arm64.zip mcontrol-linux-amd64 mcontrol-linux-arm64 mcontrol-agent-linux-amd64 mcontrol-agent-linux-arm64; do
+          for f in MControl-latest.zip MControl-linux-amd64.zip MControl-linux-arm64.zip MControl-latest.tar.gz MControl-linux-amd64.tar.gz MControl-linux-arm64.tar.gz mcontrol-linux-amd64 mcontrol-linux-arm64 mcontrol-agent-linux-amd64 mcontrol-agent-linux-arm64; do
             sha256sum "$f" > "${f}.sha256"
           done
           ls -lh
@@ -213,6 +218,12 @@ jobs:
             dist/MControl-linux-amd64.zip.sha256
             dist/MControl-linux-arm64.zip
             dist/MControl-linux-arm64.zip.sha256
+            dist/MControl-latest.tar.gz
+            dist/MControl-latest.tar.gz.sha256
+            dist/MControl-linux-amd64.tar.gz
+            dist/MControl-linux-amd64.tar.gz.sha256
+            dist/MControl-linux-arm64.tar.gz
+            dist/MControl-linux-arm64.tar.gz.sha256
             dist/mcontrol-linux-amd64
             dist/mcontrol-linux-amd64.sha256
             dist/mcontrol-linux-arm64
@@ -269,6 +280,12 @@ jobs:
             dist/MControl-linux-amd64.zip.sha256
             dist/MControl-linux-arm64.zip
             dist/MControl-linux-arm64.zip.sha256
+            dist/MControl-latest.tar.gz
+            dist/MControl-latest.tar.gz.sha256
+            dist/MControl-linux-amd64.tar.gz
+            dist/MControl-linux-amd64.tar.gz.sha256
+            dist/MControl-linux-arm64.tar.gz
+            dist/MControl-linux-arm64.tar.gz.sha256
             dist/mcontrol-linux-amd64
             dist/mcontrol-linux-amd64.sha256
             dist/mcontrol-linux-arm64
@@ -488,6 +505,8 @@ jobs:
             run_parallel_batch 8 "$dest" "$prefix" 1 \
               dist/MControl-latest.zip \
               dist/MControl-linux-arm64.zip \
+              dist/MControl-latest.tar.gz \
+              dist/MControl-linux-arm64.tar.gz \
               dist/mcontrol-linux-amd64 \
               dist/mcontrol-linux-arm64 \
               dist/mcontrol-agent-linux-amd64 \
@@ -496,6 +515,9 @@ jobs:
             # 2) Server-side copy identical amd64 ZIP alias (<1s instead of re-uploading 16 MB!)
             if [ -f dist/MControl-linux-amd64.zip ] && [ ! -f "${FAIL_DIR}/MControl-latest.zip" ]; then
               copy_or_put "${prefix}MControl-latest.zip" "${prefix}MControl-linux-amd64.zip" dist/MControl-linux-amd64.zip "$dest"
+            fi
+            if [ -f dist/MControl-linux-amd64.tar.gz ] && [ ! -f "${FAIL_DIR}/MControl-latest.tar.gz" ]; then
+              copy_or_put "${prefix}MControl-latest.tar.gz" "${prefix}MControl-linux-amd64.tar.gz" dist/MControl-linux-amd64.tar.gz "$dest"
             fi
 
             # 3) Upload tiny scripts, changelog, and .sha256 checksums in parallel

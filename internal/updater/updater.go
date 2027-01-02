@@ -1,9 +1,11 @@
 package updater
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bufio"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
@@ -977,6 +979,147 @@ func extractZip(zipPath, destDir string) error {
 	return nil
 }
 
+// extractTarArchive safely extracts a .tar.gz (.tgz) or uncompressed .tar archive into destDir.
+func extractTarArchive(tarPath, destDir string, isGzip bool) error {
+	f, err := os.Open(tarPath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	var r io.Reader = f
+	if isGzip {
+		gz, err := gzip.NewReader(f)
+		if err != nil {
+			return fmt.Errorf("invalid gzip stream: %w", err)
+		}
+		defer gz.Close()
+		r = gz
+	}
+
+	tr := tar.NewReader(r)
+	cleanDest := filepath.Clean(destDir) + string(os.PathSeparator)
+	var total int64
+	files := 0
+
+	for {
+		hdr, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return fmt.Errorf("corrupt tar archive: %w", err)
+		}
+		switch hdr.Typeflag {
+		case tar.TypeXHeader, tar.TypeXGlobalHeader, tar.TypeGNULongName, tar.TypeGNULongLink:
+			continue
+		case tar.TypeSymlink, tar.TypeLink:
+			// Skip symlinks safely rather than failing on GitHub/tar archives that include non-essential links.
+			continue
+		}
+		files++
+		if files > maxZipFiles {
+			return errors.New("tar.gz contains too many files")
+		}
+		name := strings.TrimLeft(filepath.ToSlash(hdr.Name), "/")
+		if name == "" || name == "." {
+			continue
+		}
+		target := filepath.Join(destDir, filepath.FromSlash(name))
+		if !strings.HasPrefix(filepath.Clean(target)+string(os.PathSeparator), cleanDest) && filepath.Clean(target) != filepath.Clean(destDir) {
+			return fmt.Errorf("illegal path in tar.gz: %s", hdr.Name)
+		}
+		if hdr.Typeflag == tar.TypeDir {
+			if err := os.MkdirAll(target, 0755); err != nil {
+				return err
+			}
+			continue
+		}
+		if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != tar.TypeRegA {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+			return err
+		}
+		mode := os.FileMode(hdr.Mode).Perm()
+		if mode == 0 {
+			mode = 0644
+		}
+		out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
+		if err != nil {
+			return err
+		}
+		n, copyErr := io.Copy(out, io.LimitReader(tr, maxUnpacked-total+1))
+		out.Close()
+		if copyErr != nil {
+			return copyErr
+		}
+		total += n
+		if total > maxUnpacked {
+			return errors.New("tar.gz expands beyond the allowed size (500MB)")
+		}
+	}
+	return nil
+}
+
+// detectPackageFormat inspects magic bytes to identify targz, zip, elf, or tar packages reliably.
+func detectPackageFormat(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	var hdr [265]byte
+	n, _ := io.ReadFull(f, hdr[:])
+	if n >= 4 && hdr[0] == 0x7f && hdr[1] == 'E' && hdr[2] == 'L' && hdr[3] == 'F' {
+		return "elf"
+	}
+	if n >= 2 && hdr[0] == 0x1f && hdr[1] == 0x8b {
+		return "targz"
+	}
+	if n >= 4 && hdr[0] == 'P' && hdr[1] == 'K' && (hdr[2] == 0x03 || hdr[2] == 0x05) {
+		return "zip"
+	}
+	if n >= 262 && string(hdr[257:262]) == "ustar" {
+		return "tar"
+	}
+	return ""
+}
+
+// cacheCompanionOfflineAssets copies optional companion assets inside a full offline tar.gz
+// (such as mcontrol-agent binaries or nested engine bundles) into Master's cache directory.
+func cacheCompanionOfflineAssets(rootDir string) {
+	cacheBase := filepath.Join(getDataDir(), "cache")
+	_ = filepath.Walk(rootDir, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+		base := filepath.Base(path)
+		var dst string
+		switch base {
+		case "mcontrol-agent-linux-amd64", "mcontrol-agent-linux-arm64":
+			dst = filepath.Join(cacheBase, "agents", base)
+		case "mcontrol-bundle-linux-amd64.tar.gz", "mcontrol-bundle-linux-arm64.tar.gz":
+			dst = filepath.Join(cacheBase, "bundle", base)
+		default:
+			return nil
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0750); err != nil {
+			return nil
+		}
+		if in, oerr := os.Open(path); oerr == nil {
+			if out, cerr := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0755); cerr == nil {
+				if _, cerr2 := io.Copy(out, in); cerr2 == nil {
+					appendLog("Cached offline companion asset: " + base)
+				}
+				_ = out.Close()
+			}
+			_ = in.Close()
+		}
+		return nil
+	})
+}
+
 func findRoot(dir string) (binPath string, srcDir string) {
 	_ = filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
 		if err != nil || info.IsDir() {
@@ -1286,34 +1429,169 @@ func applyZipInternal(zipPath string, enforceNewer bool) error {
 	return nil
 }
 
-// StartZipUpdate installs a package uploaded by the administrator (no checksum; the admin vouches for it).
-func StartZipUpdate(zipPath string, onRestart func()) error {
-	if !resetJob("Starting offline ZIP update...") {
+func applyTarInternal(tarPath string, isGzip bool, enforceNewer bool) error {
+	tmpDir, err := os.MkdirTemp("", "mcontrol-tar-upd-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmpDir)
+
+	if isGzip {
+		setProgress(22, "Extracting .tar.gz offline package...")
+	} else {
+		setProgress(22, "Extracting .tar offline package...")
+	}
+	if err := extractTarArchive(tarPath, tmpDir, isGzip); err != nil {
+		return fmt.Errorf("invalid tar.gz archive: %w", err)
+	}
+
+	setProgress(52, "Inspecting extracted offline package...")
+	binPath, srcDir := findRoot(tmpDir)
+	if binPath != "" {
+		setProgress(70, "Pre-built MControl binary detected ("+runtime.GOARCH+"). Installing...")
+		// Install CLI script if bundled anywhere near the binary or archive root
+		for _, candCLI := range []string{
+			filepath.Join(filepath.Dir(binPath), "mcontrol-cli.sh"),
+			filepath.Join(tmpDir, "mcontrol-cli.sh"),
+		} {
+			if cliBytes, cerr := os.ReadFile(candCLI); cerr == nil && len(cliBytes) > 64 {
+				_ = os.WriteFile("/usr/local/bin/mcontrol", cliBytes, 0755)
+				appendLog("Updated /usr/local/bin/mcontrol CLI from offline archive.")
+				break
+			}
+		}
+		cacheCompanionOfflineAssets(tmpDir)
+		if err := replaceCurrentBinary(binPath); err != nil {
+			return fmt.Errorf("failed to install binary from tar.gz: %w", err)
+		}
+		setProgress(95, "Offline package installed (previous binary kept as mcontrol.old). Restarting MControl...")
+		return nil
+	}
+
+	if srcDir == "" {
+		// Check if user uploaded a wrong-arch binary or an engines-only bundle
+		wrongArch := ""
+		hasEngineBin := false
+		_ = filepath.Walk(tmpDir, func(path string, info os.FileInfo, werr error) error {
+			if werr != nil || info.IsDir() {
+				return nil
+			}
+			b := filepath.Base(path)
+			if strings.HasPrefix(b, "mcontrol-linux-") && b != "mcontrol-linux-"+runtime.GOARCH {
+				wrongArch = b
+			}
+			if b == "mpulse" || b == "bh" || b == "xray" {
+				hasEngineBin = true
+			}
+			return nil
+		})
+		if wrongArch != "" {
+			return fmt.Errorf("architecture mismatch: archive contains %s, but this server is linux/%s", wrongArch, runtime.GOARCH)
+		}
+		if hasEngineBin {
+			return errors.New("this tar.gz is an engines bundle (no mcontrol panel binary or go.mod found); upload a full MControl release .tar.gz")
+		}
+		return errors.New("tar.gz does not contain a valid mcontrol binary for linux/" + runtime.GOARCH + " or Go source (go.mod)")
+	}
+
+	if enforceNewer {
+		if raw, err := os.ReadFile(filepath.Join(srcDir, "VERSION")); err == nil {
+			pkgVer := strings.TrimSpace(string(raw))
+			if pkgVer != "" && version.Compare(pkgVer, version.Current) <= 0 {
+				return fmt.Errorf("package version %s is not newer than installed version %s", pkgVer, version.Current)
+			}
+		}
+	}
+
+	setProgress(62, "Go source tar.gz detected — compiling MControl offline...")
+	envPrefix := `export HOME=/root GOPATH=/root/go GOMODCACHE=/root/go/pkg/mod GOCACHE=/tmp/mcontrol-gocache PATH=$PATH:/usr/local/go/bin; mkdir -p "$GOCACHE" "$GOMODCACHE"; `
+	verFlag := ""
+	if rawV, verr := os.ReadFile(filepath.Join(srcDir, "VERSION")); verr == nil {
+		if vStr := strings.TrimSpace(string(rawV)); vStr != "" {
+			verFlag = fmt.Sprintf(` -X github.com/htzserv/MControl/internal/version.Current=%s`, vStr)
+		}
+	}
+	buildCmd := fmt.Sprintf(`CGO_ENABLED=0 GOOS=linux go build -v -trimpath -ldflags="-s -w%s" -o mcontrol .`, verFlag)
+	if err := runStreamedCmd(srcDir, envPrefix+buildCmd); err != nil {
+		appendLog("Direct offline build failed; attempting go mod tidy + build...")
+		if err2 := runStreamedCmd(srcDir, envPrefix+`go mod tidy && `+buildCmd); err2 != nil {
+			return fmt.Errorf("source build from tar.gz failed: %w", err2)
+		}
+	}
+
+	setProgress(90, "Installing compiled binary & CLI...")
+	if cliBytes, err := os.ReadFile(filepath.Join(srcDir, "mcontrol-cli.sh")); err == nil {
+		_ = os.WriteFile("/usr/local/bin/mcontrol", cliBytes, 0755)
+	}
+	if err := replaceCurrentBinary(filepath.Join(srcDir, "mcontrol")); err != nil {
+		return fmt.Errorf("failed to install built binary: %w", err)
+	}
+	setProgress(96, "Offline source update installed! Restarting MControl service...")
+	return nil
+}
+
+// StartOfflinePackageUpdate installs an offline update package uploaded by the administrator.
+// Supports full .tar.gz / .tgz archives (binary or source), uncompressed .tar, .zip, and raw Linux ELF binaries.
+func StartOfflinePackageUpdate(pkgPath, origName string, onRestart func()) error {
+	label := strings.TrimSpace(origName)
+	if label == "" {
+		label = filepath.Base(pkgPath)
+	}
+	if !resetJob("Starting offline update (" + label + ")...") {
 		return errors.New("an update is already in progress")
 	}
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
-				finishJob(false, "Update failed", fmt.Sprintf("internal error: %v", r))
+				finishJob(false, "Offline update failed", fmt.Sprintf("internal error: %v", r))
 			}
 		}()
-		defer os.Remove(zipPath)
-		if err := applyZipInternal(zipPath, false); err != nil {
+		defer os.Remove(pkgPath)
+
+		fmtKind := detectPackageFormat(pkgPath)
+		appendLog(fmt.Sprintf("Detected offline package format: %s (file=%s, arch=linux/%s)", fmtKind, label, runtime.GOARCH))
+
+		var err error
+		switch fmtKind {
+		case "targz":
+			err = applyTarInternal(pkgPath, true, false)
+		case "tar":
+			err = applyTarInternal(pkgPath, false, false)
+		case "zip":
+			err = applyZipInternal(pkgPath, false)
+		case "elf":
+			setProgress(45, "Validating uploaded Linux ELF binary...")
+			if !isELF(pkgPath) {
+				err = fmt.Errorf("uploaded binary is not a valid Linux/%s ELF executable", runtime.GOARCH)
+			} else {
+				setProgress(75, "Installing uploaded binary...")
+				err = replaceCurrentBinary(pkgPath)
+			}
+		default:
+			err = errors.New("unsupported file format — upload a full .tar.gz (.tgz), .zip, or Linux binary package")
+		}
+
+		if err != nil {
 			if errors.Is(err, ErrAlreadyUpToDate) {
 				syncChannelMarkers(false, false, 0, nil)
 				finishJob(true, "Uploaded package is identical to the running binary (no restart needed).", "")
 				return
 			}
-			finishJob(false, "Update failed", err.Error())
+			finishJob(false, "Offline update failed", err.Error())
 			return
 		}
 		syncChannelMarkers(false, false, 0, nil)
-		finishJob(true, "Update complete! Restarting panel...", "")
+		finishJob(true, "Offline update complete! Restarting panel...", "")
 		if onRestart != nil {
 			onRestart()
 		}
 	}()
 	return nil
+}
+
+// StartZipUpdate installs a package uploaded by the administrator (backward-compatible wrapper).
+func StartZipUpdate(zipPath string, onRestart func()) error {
+	return StartOfflinePackageUpdate(zipPath, filepath.Base(zipPath), onRestart)
 }
 
 type updateCandidate struct {
