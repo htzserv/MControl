@@ -488,9 +488,9 @@ while IFS='|' read -r name ip1 ip2; do
     t2=$(probe_one_ip "$ip2")
     avg=$(awk -v a="$t1" -v b="$t2" 'BEGIN{
       ha=(a ~ /^[0-9]+(\.[0-9]+)?$/); hb=(b ~ /^[0-9]+(\.[0-9]+)?$/);
-      if(ha && hb) printf "%.1f", (a+b)/2;
-      else if(ha) printf "%.1f", a;
-      else if(hb) printf "%.1f", b;
+      if(ha && hb) printf "%%.1f", (a+b)/2;
+      else if(ha) printf "%%.1f", a;
+      else if(hb) printf "%%.1f", b;
       else print "-1";
     }')
     printf 'TB_DNS|%%s|%%s|%%s|%%s|%%s|%%s\n' "$name" "$ip1" "$ip2" "$avg" "${t1:--1}" "${t2:--1}" > "$TMPD/r_${idx}"
@@ -697,10 +697,10 @@ while IFS='|' read -r name murl; do
   [ -z "$name" ] && continue
   idx=$((idx + 1))
   (
-    murl="${murl%%/}"
+    murl="${murl%%%%/}"
     tf="${murl}/dists/${CODENAME}/Release"
     bps=$(curl -s -k -L --connect-timeout 2 -m 5 -o /dev/null -w '%%{http_code}|%%{speed_download}' "$tf" 2>/dev/null || echo "000|0")
-    code="${bps%%|*}"
+    code="${bps%%%%|*}"
     spd="${bps#*|}"
     clean=$(awk -v c="$code" -v s="$spd" 'BEGIN{if(c=="200" && s+0>0) printf "%%.0f", s; else print "0"}')
     printf 'TB_MIR|%%s|%%s|%%s\n' "$name" "$murl" "$clean" > "$TMPD/m_${idx}"
