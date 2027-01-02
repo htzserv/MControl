@@ -22,6 +22,11 @@ on:
           - auto
           - release
           - beta
+      sync_parspack:
+        description: "Upload release & rolling beta to ParsPack S3 Mirror (off by default — GitHub-only mode)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -313,7 +318,14 @@ jobs:
             done
           fi
 
+      - name: ParsPack Mirror Status (Skipped in GitHub-Only Mode)
+        if: ${{ !((github.event_name == 'workflow_dispatch' && inputs.sync_parspack) || vars.PARSPACK_SYNC_ENABLED == 'true') }}
+        run: |
+          echo "ParsPack S3 Mirror upload is currently OFF (GitHub-only mode)."
+          echo "To re-enable later: set repo variable PARSPACK_SYNC_ENABLED=true, or run manually with sync_parspack=true."
+
       - name: Sync Release & Rolling Beta to ParsPack S3 Mirror (strict alert on failure)
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.sync_parspack) || vars.PARSPACK_SYNC_ENABLED == 'true' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.PP_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.PP_SECRET_KEY }}

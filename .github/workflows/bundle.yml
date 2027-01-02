@@ -12,6 +12,11 @@ on:
         required: false
         default: true
         type: boolean
+      sync_parspack:
+        description: "Upload bundle, Xray & manifest to ParsPack S3 Mirror (off by default — GitHub-only mode)"
+        required: false
+        default: false
+        type: boolean
   push:
     branches: ["main", "v2-core"]
     paths:
@@ -53,6 +58,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BH_REPO: ${{ vars.BACKHAUL_REPO || 'htzserv/Backhaul' }}
           FORCE_SYNC: ${{ (github.event_name == 'workflow_dispatch' && inputs.force) || github.event_name == 'repository_dispatch' || github.event_name == 'push' }}
+          PP_ENABLED: ${{ (github.event_name == 'workflow_dispatch' && inputs.sync_parspack) || vars.PARSPACK_SYNC_ENABLED == 'true' }}
           DISPATCH_MPULSE_VER: ${{ github.event.client_payload.version || '' }}
         run: |
           python3 - <<'PYEOF'
@@ -101,7 +107,7 @@ jobs:
           mp_candidates = [
               clean_ver(os.environ.get("DISPATCH_MPULSE_VER", "")),
               clean_ver(fetch_text("https://github.com/htzserv/MControl/releases/download/bundle-latest/mpulse-version.txt", "", timeout=10)),
-              clean_ver(fetch_text("https://c107328.parspack.net/c107328/MControl/mpulse/VERSION", "", timeout=8)),
+              clean_ver(fetch_text("https://c107328.parspack.net/c107328/MControl/mpulse/VERSION", "", timeout=8)) if os.environ.get("PP_ENABLED") == "true" else "",
               clean_ver(prev_vers.get("mpulse", "")),
           ]
           mp_candidates = [c for c in mp_candidates if c]
@@ -163,6 +169,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BH_REPO: ${{ vars.BACKHAUL_REPO || 'htzserv/Backhaul' }}
+          PP_ENABLED: ${{ (github.event_name == 'workflow_dispatch' && inputs.sync_parspack) || vars.PARSPACK_SYNC_ENABLED == 'true' }}
           BH_VER: ${{ needs.check-upstream.outputs.bh_ver }}
           XRAY_VER: ${{ needs.check-upstream.outputs.xray_ver }}
           RATHOLE_VER: ${{ needs.check-upstream.outputs.rathole_ver }}
@@ -638,7 +645,10 @@ jobs:
             CB="$(date +%s)"
 
             GH_MP_VER=$(curl -fsSL --connect-timeout 6 --max-time 12 -H 'Cache-Control: no-cache' "${GH_PREV}/mpulse-version.txt" 2>/dev/null | tr -d '[:space:]' | sed 's/^[vV]//' || true)
-            PP_MP_VER=$(curl -fsSL --connect-timeout 5 --max-time 8 -H 'Cache-Control: no-cache' "${MP_BASE}/VERSION?t=${CB}" 2>/dev/null | tr -d '[:space:]' | sed 's/^[vV]//' || true)
+            PP_MP_VER=""
+            if [ "${PP_ENABLED:-false}" = "true" ]; then
+              PP_MP_VER=$(curl -fsSL --connect-timeout 5 --max-time 8 -H 'Cache-Control: no-cache' "${MP_BASE}/VERSION?t=${CB}" 2>/dev/null | tr -d '[:space:]' | sed 's/^[vV]//' || true)
+            fi
             PREFER_PP=$(python3 - "$GH_MP_VER" "$PP_MP_VER" <<'PY'
           import re, sys
           def parse(v):
@@ -698,6 +708,7 @@ jobs:
             }
 
             fetch_mp_pp() {
+              [ "${PP_ENABLED:-false}" = "true" ] || return 1
               local fname="$1" arch="$2" out="$3"
               rm -f "$out"
               if curl -fsSL --connect-timeout 6 --speed-limit 16384 --speed-time 8 --max-time 35 -H 'Cache-Control: no-cache' "${MP_BASE}/${fname}?t=${CB}" -o "$out" 2>/dev/null \
@@ -941,7 +952,14 @@ jobs:
             [ "$ok" -eq 1 ] || exit 1
           done
 
+      - name: ParsPack Bundle Mirror Status (Skipped in GitHub-Only Mode)
+        if: ${{ !((github.event_name == 'workflow_dispatch' && inputs.sync_parspack) || vars.PARSPACK_SYNC_ENABLED == 'true') }}
+        run: |
+          echo "ParsPack S3 Bundle upload is currently OFF (GitHub-only mode)."
+          echo "To re-enable later: set repo variable PARSPACK_SYNC_ENABLED=true, or run manually with sync_parspack=true."
+
       - name: Auto-Sync Bundle, Xray & Manifest to ParsPack S3 Mirror
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.sync_parspack) || vars.PARSPACK_SYNC_ENABLED == 'true' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.PP_ACCESS_KEY }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.PP_SECRET_KEY }}
