@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"net/http"
@@ -1000,7 +1001,9 @@ func (h *Handler) handleOpsDoctorFix(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusForbidden, "host sysctl repair is restricted to superadmin")
 			return
 		}
-		out, err := exec.Command("sysctl", "-w", "net.ipv4.ip_forward=1", "net.ipv6.conf.all.forwarding=1").CombinedOutput()
+		ctxF, cancelF := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancelF()
+		out, err := exec.CommandContext(ctxF, "sysctl", "-w", "net.ipv4.ip_forward=1", "net.ipv6.conf.all.forwarding=1").CombinedOutput()
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "sysctl failed: "+strings.TrimSpace(string(out)))
 			return
@@ -1011,8 +1014,10 @@ func (h *Handler) handleOpsDoctorFix(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusForbidden, "host sysctl repair is restricted to superadmin")
 			return
 		}
-		_ = exec.Command("modprobe", "tcp_bbr").Run()
-		out, err := exec.Command("sysctl", "-w", "net.core.default_qdisc=fq", "net.ipv4.tcp_congestion_control=bbr").CombinedOutput()
+		ctxB, cancelB := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancelB()
+		_ = exec.CommandContext(ctxB, "modprobe", "tcp_bbr").Run()
+		out, err := exec.CommandContext(ctxB, "sysctl", "-w", "net.core.default_qdisc=fq", "net.ipv4.tcp_congestion_control=bbr").CombinedOutput()
 		if err != nil {
 			fail(w, http.StatusInternalServerError, "BBR enable failed: "+strings.TrimSpace(string(out)))
 			return

@@ -19891,6 +19891,291 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
   }
 }
 
+
+/* ═══════════════ TOOLBOX (DNS & APT MIRROR OPTIMIZER) ═══════════════ */
+.tb-hero {
+  position: relative;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 11%, var(--surface)) 0%, color-mix(in srgb, var(--green, #10b981) 6%, var(--surface)) 100%);
+  border: 1.2px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  margin-bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.tb-hero-title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.tb-hero-ico {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 24%, transparent), color-mix(in srgb, var(--green, #10b981) 18%, transparent));
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.tb-hero h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+.tb-hero-sub {
+  font-size: .74rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.tb-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--row);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+.tb-seg button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+.tb-seg button.active {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.tb-srv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.tb-srv-card {
+  position: relative;
+  padding: 12px 13px;
+  border-radius: 15px;
+  background: var(--surface);
+  border: 1.2px solid var(--border);
+  cursor: pointer;
+  transition: border-color .16s ease, transform .12s ease, background .16s ease, box-shadow .16s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tb-srv-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  transform: translateY(-1px);
+}
+.tb-srv-card.selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.tb-srv-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tb-srv-chk {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #fff;
+  background: var(--row);
+  transition: all .14s ease;
+}
+.tb-srv-card.selected .tb-srv-chk {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.tb-srv-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: .72rem;
+  color: var(--muted);
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+.tb-srv-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tb-srv-kv span:last-child {
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  max-width: 68%;
+}
+.tb-ap-panel {
+  display: none;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1.2px solid color-mix(in srgb, var(--green, #10b981) 38%, var(--border));
+  margin-bottom: 14px;
+}
+.tb-ap-panel.show { display: block; }
+.tb-ap-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--row);
+  overflow: hidden;
+  margin: 8px 0 12px;
+}
+.tb-ap-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--green, #10b981));
+  transition: width .35s ease;
+}
+.tb-ap-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+.tb-ap-row {
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--row);
+  border: 1px solid var(--border);
+  font-size: .73rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tb-work-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 980px) {
+  .tb-work-grid { grid-template-columns: 1fr; }
+}
+.tb-panel {
+  padding: 14px 16px;
+  border-radius: 17px;
+  background: var(--surface);
+  border: 1.2px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tb-panel-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tb-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .88rem;
+  font-weight: 800;
+}
+.tb-res-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 440px;
+  overflow-y: auto;
+  padding-inline-end: 2px;
+}
+.tb-res-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--row);
+  border: 1px solid var(--border);
+  transition: border-color .14s ease, background .14s ease;
+}
+.tb-res-row:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.tb-res-row.is-best {
+  border-color: color-mix(in srgb, var(--green, #10b981) 52%, var(--border));
+  background: color-mix(in srgb, var(--green, #10b981) 7%, var(--row));
+}
+.tb-res-main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tb-res-name {
+  font-size: .78rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tb-res-sub {
+  font-size: .68rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-meter {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 60%, transparent);
+  overflow: hidden;
+  margin-top: 2px;
+}
+.tb-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--green, #10b981));
+}
+.tb-custom-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  flex-wrap: wrap;
+}
+.tb-custom-bar input {
+  flex: 1;
+  min-width: 110px;
+  font-size: .74rem;
+  padding: 6px 9px;
+}
+
 </style>
 </head>
 <body data-mc-advanced2="true" data-te-v2="1" data-te-style="glass" data-te-corners="pill" data-te-navpos="top" data-te-navmodel="floating" data-te-navcompact="0">
@@ -21317,6 +21602,119 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
       <div class="dc-srv-grid" id="dc-srv-list"></div>
     </section>
 
+    <section id="tab-toolbox" class="page">
+      <!-- 1. Hero & Auto-Pilot Control Bar -->
+      <div class="tb-hero">
+        <div class="tb-hero-title">
+          <div class="tb-hero-ico">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          </div>
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <h2 id="tb-title">Toolbox — Network, DNS &amp; APT Mirror Optimizer</h2>
+              <span class="badge b-ok mono" style="font-size:.64rem;">MDesign v8.8</span>
+            </div>
+            <div class="tb-hero-sub" id="tb-sub">Select servers below to inspect active DNS/Mirrors, benchmark fastest Iran/Global providers, or deploy Auto-Pilot optimization in one click.</div>
+          </div>
+        </div>
+        <div class="flexw" style="gap:8px; align-items:center;">
+          <div class="tb-seg" id="tb-scope-seg">
+            <button type="button" class="active" data-tbscope="auto" onclick="setToolboxScope('auto')" id="tb-sc-auto">Auto</button>
+            <button type="button" data-tbscope="iran" onclick="setToolboxScope('iran')" id="tb-sc-iran">Iran</button>
+            <button type="button" data-tbscope="global" onclick="setToolboxScope('global')" id="tb-sc-global">Global</button>
+          </div>
+          <label class="check" style="margin:0; font-size:.73rem;"><input type="checkbox" id="tb-ap-dns" checked><span id="tb-lbl-ap-dns">DNS</span></label>
+          <label class="check" style="margin:0; font-size:.73rem;"><input type="checkbox" id="tb-ap-mir" checked><span id="tb-lbl-ap-mir">Mirror</span></label>
+          <button type="button" class="btn btn-ok btn-sm" id="tb-btn-autopilot" onclick="runToolboxAutoPilot()">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span id="tb-lbl-autopilot">Run Auto-Pilot</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="tb-btn-refresh" onclick="refreshToolboxStatus(true)">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <span id="tb-lbl-refresh">Probe Status</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Target Server Multi-Selector -->
+      <div class="toolbar" style="margin-bottom:10px;">
+        <div class="flexw" style="gap:6px; align-items:center;">
+          <strong style="font-size:.82rem;" id="tb-lbl-targets">Target Servers</strong>
+          <span class="badge b-foreign mono" id="tb-sel-count">0 selected</span>
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px; font-size:.71rem;" onclick="tbSelectPreset('online')" id="tb-sel-online">All Online</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px; font-size:.71rem;" onclick="tbSelectPreset('iran')" id="tb-sel-iran">Iran Only</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px; font-size:.71rem;" onclick="tbSelectPreset('foreign')" id="tb-sel-foreign">Foreign Only</button>
+          <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 9px; font-size:.71rem;" onclick="tbSelectPreset('clear')" id="tb-sel-clear">Clear</button>
+        </div>
+        <div class="flexw" style="gap:7px; align-items:center;">
+          <span style="font-size:.73rem; color:var(--muted);" id="tb-lbl-ref">Benchmark Node:</span>
+          <select id="tb-bench-srv" class="m4-bubble-sel" style="min-width:190px; padding:4px 10px; font-size:.74rem;"></select>
+        </div>
+      </div>
+
+      <div class="tb-srv-grid" id="tb-srv-grid"></div>
+
+      <!-- 3. Live Auto-Pilot Progress Panel -->
+      <div class="tb-ap-panel" id="tb-ap-panel">
+        <div class="flexw" style="justify-content:space-between; align-items:center;">
+          <div class="flexw" style="gap:8px; align-items:center;">
+            <span class="badge b-ok mono" id="tb-ap-badge">AUTO-PILOT</span>
+            <strong style="font-size:.84rem;" id="tb-ap-title">Optimizing selected servers...</strong>
+          </div>
+          <span class="mono" style="font-size:.78rem; font-weight:800; color:var(--accent);" id="tb-ap-pct">0%</span>
+        </div>
+        <div class="tb-ap-bar"><div class="tb-ap-fill" id="tb-ap-fill" style="width:0%;"></div></div>
+        <div class="tb-ap-list" id="tb-ap-list"></div>
+      </div>
+
+      <!-- 4. Dual Interactive Benchmark & Switcher Cards -->
+      <div class="tb-work-grid">
+        <!-- Left: DNS Resolver Hub -->
+        <div class="tb-panel">
+          <div class="tb-panel-hd">
+            <div class="tb-panel-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <span id="tb-dns-hdr">DNS Resolver Hub</span>
+            </div>
+            <div class="flexw" style="gap:6px;">
+              <button type="button" class="btn btn-sky btn-sm" id="tb-btn-dns-bench" onclick="runToolboxDNSBench()">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                <span id="tb-lbl-dns-bench">Benchmark DNS</span>
+              </button>
+            </div>
+          </div>
+          <div class="tb-res-list" id="tb-dns-list"></div>
+          <div class="tb-custom-bar">
+            <input id="tb-dns-c1" class="mono" placeholder="Primary DNS (e.g. 1.1.1.1)">
+            <input id="tb-dns-c2" class="mono" placeholder="Secondary DNS (e.g. 1.0.0.1)">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="applyToolboxCustomDNS()" id="tb-btn-dns-custom">Apply Custom</button>
+          </div>
+        </div>
+
+        <!-- Right: APT Mirror Matrix -->
+        <div class="tb-panel">
+          <div class="tb-panel-hd">
+            <div class="tb-panel-title">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--green, #10b981);"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              <span id="tb-mir-hdr">APT Repository Mirror Matrix</span>
+              <span class="badge b-foreign mono" id="tb-mir-codename" style="display:none; font-size:.64rem;"></span>
+            </div>
+            <div class="flexw" style="gap:6px;">
+              <button type="button" class="btn btn-sky btn-sm" id="tb-btn-mir-bench" onclick="runToolboxMirrorBench()">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span id="tb-lbl-mir-bench">Benchmark Mirrors</span>
+              </button>
+            </div>
+          </div>
+          <div class="tb-res-list" id="tb-mir-list"></div>
+          <div class="tb-custom-bar">
+            <input id="tb-mir-curl" class="mono" placeholder="https://mirror.arvancloud.ir/ubuntu">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="applyToolboxCustomMirror()" id="tb-btn-mir-custom">Apply Custom</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-monitor" class="page">
       <div class="kuma-topbar">
         <div class="kuma-topbar-left">
@@ -21782,7 +22180,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
           <div class="card sp">
             <div class="toolbar" style="margin-bottom:10px;">
               <div>
-                <h4 style="color:var(--yellow, #f59e0b); margin:0;">⚡ ParsPack Fast Mirror Relay Pool (Owner Only)</h4>
+                <h4 style="color:var(--yellow, #f59e0b); margin:0; display:flex; align-items:center; gap:6px;"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> ParsPack Fast Mirror Relay Pool (Owner Only)</h4>
                 <div class="hint" style="margin:4px 0 0;">Use your own Foreign servers as a load-balanced S3 relay (~10–20s sync). ParsPack credentials are auto-synced from GitHub Actions — zero manual S3 setup needed.</div>
               </div>
               <span class="badge b-warn mono" id="om-s3-badge">Waiting for GitHub Sync</span>
@@ -21840,9 +22238,9 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
 
             <div class="flexw" style="gap:8px; align-items:center;">
               <button type="button" class="btn btn-primary btn-sm" id="om-save-btn" onclick="saveOwnerMirrorConfig(false)">Save Relay Settings</button>
-              <button type="button" class="btn btn-ok btn-sm" onclick="triggerOwnerMirrorSync('beta')">⚡ Sync Beta Now</button>
-              <button type="button" class="btn btn-ok btn-sm" onclick="triggerOwnerMirrorSync('release')">⚡ Sync Release Now</button>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="triggerOwnerMirrorSync('bundle')">⚡ Sync Bundle Now</button>
+              <button type="button" class="btn btn-ok btn-sm" onclick="triggerOwnerMirrorSync('beta')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Sync Beta Now</button>
+              <button type="button" class="btn btn-ok btn-sm" onclick="triggerOwnerMirrorSync('release')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Sync Release Now</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="triggerOwnerMirrorSync('bundle')"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Sync Bundle Now</button>
             </div>
 
             <div id="om-live-box" class="mc-live-prog-box" style="display:none; margin-top:10px;">
@@ -21855,7 +22253,7 @@ html body[data-te-v2="1"][data-mc-advanced2="true"] #chrome #util-bar {
           <div class="card sp">
             <div class="toolbar" style="margin-bottom:8px;">
               <div>
-                <h4 style="color:var(--accent); margin:0;">🤖 GitHub Self-Hosted Runners (Optional Model 2)</h4>
+                <h4 style="color:var(--accent); margin:0; display:flex; align-items:center; gap:6px;"><span class="mc-vi" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg></span> GitHub Self-Hosted Runners (Optional Model 2)</h4>
                 <div class="hint" style="margin:4px 0 0;">Install official GitHub Actions Runner (label: <code>parspack-sync</code>) on the selected Foreign servers above — no incoming webhook required.</div>
               </div>
               <a class="btn btn-ghost btn-sm" href="https://github.com/htzserv/MControl/settings/actions/runners/new" target="_blank" rel="noopener">Get Runner Token ↗</a>
@@ -24128,7 +24526,7 @@ lbl_admin_user: 'Admin username', lbl_admin_pass: 'Admin password (min 8 charact
   setup_done: 'Setup complete! Restarting panel...', setup_url: 'Your permanent MControl URL:', t_random: 'Random',
   login_sub: 'MDesign central control plane', http_warn: 'Plain HTTP: your password is sent unencrypted. Enable HTTPS (tls.crt / tls.key) or use a reverse proxy.',
   ph_user: 'Username', ph_pass: 'Password', btn_login: 'Sign in', theme_toggle: 'Dark / Light', t_mode: 'Dark / Light', t_lang: 'Language', logout: 'Log out',
-  nav_overview: 'Overview', nav_servers: 'Servers', nav_datacenter: 'Datacenter', nav_domains: 'Domains', nav_monitor: 'Uptime', nav_tunnels: 'Tunnels', nav_outbound: 'Outbound', nav_telegram: 'Telegram', nav_core: 'Core', nav_themes: 'Themes', nav_update: 'Update', nav_settings: 'Settings',
+  nav_overview: 'Overview', nav_servers: 'Servers', nav_datacenter: 'Datacenter', nav_toolbox: 'Toolbox', nav_domains: 'Domains', nav_monitor: 'Uptime', nav_tunnels: 'Tunnels', nav_outbound: 'Outbound', nav_telegram: 'Telegram', nav_core: 'Core', nav_themes: 'Themes', nav_update: 'Update', nav_settings: 'Settings',
   btn_logs: 'Live logs', btn_update_center: 'Update center', loc_cpu: 'CPU', loc_ram: 'RAM', loc_disk: 'Disk', loc_net: 'Network',
   load_avg: 'Load avg', used_total: 'Used / total', upload: 'Upload', total_traffic: 'Total traffic', net_dl_ul: 'Download / Upload', btn_bak_short: 'Backup', btn_rst_short: 'Restore', toolbox_title: 'Toolbox', uptime_lbl: 'Uptime',
   st_tab_addr: 'Address & Port', st_tab_sec: 'Security & 2FA', st_tab_dl: 'Downloads & Engines', st_tab_def: 'Defaults & Ports', st_def_title: 'Server Defaults & Saved Ports', st_tab_bak: 'Backup & Restore', st_addr_title: 'Panel Address, Port & Web Path', st_sec_title: 'Admin Credentials & 2FA', st_dl_title: 'Tunnel Engines & Panel Sources', btn_save_addr: 'Save & Restart Panel', btn_save_sec: 'Save Security & 2FA', lbl_2fa: 'Two-Factor Authentication (2FA)', lbl_2fa_sub: 'Generate and store TOTP secret key', lbl_2fa_sec: '2FA Secret Key', st_total: 'Total servers', st_iran: 'Iran nodes', st_foreign: 'Foreign nodes', st_online: 'Online',
@@ -24182,7 +24580,7 @@ lbl_admin_user: 'نام کاربری مدیر', lbl_admin_pass: 'رمز عبور
   setup_done: 'راه‌اندازی کامل شد! در حال راه‌اندازی مجدد پنل...', setup_url: 'آدرس دائمی پنل شما:', t_random: 'تصادفی',
   login_sub: 'پنل مرکزی کنترل MDesign', http_warn: 'اتصال HTTP ساده است و رمز شما بدون رمزگذاری ارسال می‌شود. HTTPS (فایل‌های tls.crt و tls.key) یا ریورس‌پروکسی را فعال کنید.',
   ph_user: 'نام کاربری', ph_pass: 'رمز عبور', btn_login: 'ورود', theme_toggle: 'تیره / روشن', t_mode: 'تیره / روشن', t_lang: 'زبان', logout: 'خروج',
-  nav_overview: 'داشبورد', nav_servers: 'سرورها', nav_datacenter: 'دیتاسنتر', nav_domains: 'دامنه‌ها', nav_monitor: 'آپتایم', nav_tunnels: 'تانل‌ها', nav_outbound: 'اوتباند', nav_telegram: 'تلگرام', nav_core: 'هسته', nav_themes: 'تم‌ها', nav_update: 'آپدیت', nav_settings: 'تنظیمات',
+  nav_overview: 'داشبورد', nav_servers: 'سرورها', nav_datacenter: 'دیتاسنتر', nav_toolbox: 'تولباکس', nav_domains: 'دامنه‌ها', nav_monitor: 'آپتایم', nav_tunnels: 'تانل‌ها', nav_outbound: 'اوتباند', nav_telegram: 'تلگرام', nav_core: 'هسته', nav_themes: 'تم‌ها', nav_update: 'آپدیت', nav_settings: 'تنظیمات',
   btn_logs: 'لاگ زنده', btn_update_center: 'مرکز آپدیت', loc_cpu: 'پردازنده', loc_ram: 'حافظه RAM', loc_disk: 'دیسک', loc_net: 'شبکه',
   load_avg: 'میانگین بار', used_total: 'مصرف / کل', upload: 'آپلود', total_traffic: 'ترافیک کل', net_dl_ul: 'دانلود / آپلود', btn_bak_short: 'بکاپ', btn_rst_short: 'ریستور', toolbox_title: 'ابزارهای مستر', uptime_lbl: 'آپتایم',
   st_tab_addr: 'آدرس و پورت', st_tab_sec: 'امنیت و 2FA', st_tab_dl: 'دانلودها و موتورها', st_tab_def: 'پیش‌فرض‌ها و پورت‌ها', st_def_title: 'تنظیمات پیش‌فرض سرورها و پورت‌های ذخیره', st_tab_bak: 'بکاپ و ریستور', st_addr_title: 'آدرس، پورت و مسیر وب پنل', st_sec_title: 'اطلاعات ورود مدیر و 2FA', st_dl_title: 'منابع دانلود موتورها و پنل', btn_save_addr: 'ذخیره و ریستارت پنل', btn_save_sec: 'ذخیره تنظیمات امنیتی', lbl_2fa: 'احراز هویت دو مرحله‌ای (2FA)', lbl_2fa_sub: 'تولید و ذخیره کلید امنیتی TOTP', lbl_2fa_sec: 'کلید مخفی 2FA', st_total: 'کل سرورها', st_iran: 'نودهای ایران', st_foreign: 'نودهای خارج', st_online: 'آنلاین',
@@ -24253,13 +24651,15 @@ const IC = {
   sun: '<circle cx="12" cy="12" r="4"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
   globe: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
   key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3"/>',
-  pulse: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>'
+  pulse: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'
 };
 const svg = (n, cls) => `<svg class="${cls || 'svg-ico'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
 const ALL_TABS_CATALOG = [
   { id: 'overview',   i18n: 'nav_overview',   fa: 'داشبورد',       en: 'Overview',         icon: 'grid',    def: true,  descEn: 'Live CPU/RAM/Disk telemetry, metrics history & alerts.', descFa: 'آمار زنده سرور مستر، نمودارها و هشدارها.' },
   { id: 'servers',    i18n: 'nav_servers',    fa: 'سرورها',        en: 'Servers',          icon: 'server',  def: true,  descEn: 'Manage Iran & Foreign nodes, Peer v4, dual/reverse ping & terminal.', descFa: 'مدیریت سرورهای ایران و خارج، Peer v4، پینگ سه‌گانه و ترمینال.' },
   { id: 'tunnels',    i18n: 'nav_tunnels',    fa: 'تانل‌ها',       en: 'Tunnels',          icon: 'route',   def: true,  descEn: 'Backhaul, Rathole, Paqet, GRE/VXLAN/WG & MSmart auto-failover.', descFa: 'مدیریت تانل‌های Backhaul،،، Rathole، Paqet، GRE و MSmart.' },
+  { id: 'toolbox',    i18n: 'nav_toolbox',    fa: 'تولباکس',       en: 'Toolbox',          icon: 'wrench',  def: true,  descEn: 'DNS resolver benchmark, APT mirror speed matrix & multi-server Auto-Pilot optimizer.', descFa: 'تست و تغییر DNS، ماتریس سرعت میرور APT و بهینه‌سازی خودکار سرورها.' },
   { id: 'terminal',   i18n: 'nav_terminal',   fa: 'ترمینال',       en: 'Terminal',         icon: 'term',    def: true,  descEn: 'Termius-style multi-tab SSH PTY, Snippets, SFTP File Manager & Keychain.', descFa: 'ترمینال چندتبه سبک ترمیوس، اسنیپت‌ها، فایل‌منیجر SFTP و پسوردهای ذخیره‌شده.' },
   { id: 'monitor',    i18n: 'nav_monitor',    fa: 'آپتایم',        en: 'Uptime',           icon: 'pulse',   def: true,  descEn: 'Uptime monitors, heartbeat bars, alerts & public /status page.', descFa: 'مانیتورینگ آپتایم، نمودار ضربان قلب و صفحه عمومی وضعیت.' },
   { id: 'outbound',   i18n: 'nav_outbound',   fa: 'اوتباند Xray',  en: 'Outbound (Xray)',  icon: 'send',    def: true,  descEn: 'Master isolated Xray SOCKS5 proxy (Single Config & Load Balance).', descFa: 'هسته Xray ایزوله سرور مستر (تک‌کانفیگ فعال و لودبالانس).' },
@@ -26699,6 +27099,7 @@ function switchTab(name) {
   if (name === 'domains') { loadCloudflareStatus(); loadFailoverUI(); }
   if (name === 'monitor') { loadMonitorsTab(); startMonitorLivePoll(); } else { stopMonitorLivePoll(); }
   if (name === 'datacenter') { loadDatacenterTab(); }
+  if (name === 'toolbox') { loadToolboxTab(); }
   if (name === 'settings') { initMobileSettingsCollapse(); renderSettingsSectionsHub(); renderEditTabsStudio(); switchSubTab('general', $('stab-general')); loadSettings(); loadProfiles(); loadTLSStatus(); loadMasterCache(); loadCloudflareStatus(false); loadMasterOutbound(); loadTelegramStatus(); }
   window.scrollTo(0, 0);
   if ($('tab-cfg-modal') && $('tab-cfg-modal').classList.contains('active') && TAB_PREFS_SCHEMA[name]) {
@@ -27893,8 +28294,8 @@ async function enterSrvWizardSetup(serverId, srvObj, pendingProf) {
     const verTxt = c.ok ? (c.cur || '') + (isOld ? ` → ${c.lat}` : '') : '';
     return `<span class="sw-chip ${cls}">${esc(c.lbl)} <span class="mono">${esc(verTxt)}</span></span>`;
   });
-  chipHtml.push(`<span class="sw-chip ${st.kernel ? 'ok' : 'miss'}">Kernel GRE ${st.kernel ? '✓' : '✕'}</span>`);
-  chipHtml.push(`<span class="sw-chip ${st.agent ? 'ok' : 'miss'}">Peer Agent ${st.agent ? '✓' : '✕'}</span>`);
+  chipHtml.push(`<span class="sw-chip ${st.kernel ? 'ok' : 'miss'}">Kernel GRE ${st.kernel ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg>' : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'}</span>`);
+  chipHtml.push(`<span class="sw-chip ${st.agent ? 'ok' : 'miss'}">Peer Agent ${st.agent ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg>' : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'}</span>`);
   if ($('sw-detect-chips')) $('sw-detect-chips').innerHTML = chipHtml.join('');
 
   const wasPreviouslySetup = installedCnt > 0 || !!st.agent || mcTuns.length > 0;
@@ -34766,7 +35167,7 @@ function renderDCProviderCards() {
       </div>
       <div style="font-size:.74rem; color:var(--muted); display:flex; justify-content:space-between;">
         <span>${ready ? (cnt + ' servers') : 'Click to add API key'}</span>
-        <span class="mono">${ready ? '✓' : '⚙'}</span>
+        <span class="mono">${ready ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg>' : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'}</span>
       </div>
     </div>`;
   }).join('');
@@ -41249,6 +41650,22 @@ window.addEventListener('message', (ev) => {
       <div class="field"><label>Tunnel Port</label><input id="te-tport" type="number" oninput="teSchedulePortConflictCheck()"></div>
       <div class="field"><label>Token</label><input id="te-tok" class="mono"></div>
     </div>
+    <div class="row2" id="te-mp2-opts" style="margin-bottom:6px;">
+      <div class="field" style="margin-bottom:4px;">
+        <label>TLS Fingerprint (uTLS)</label>
+        <select id="te-fp">
+          <option value="chrome">Chrome (Auto)</option>
+          <option value="firefox">Firefox</option>
+          <option value="safari">Safari</option>
+          <option value="edge">Edge</option>
+          <option value="random">Random</option>
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:4px; display:flex; flex-direction:column; justify-content:flex-end; gap:6px;">
+        <label class="check" style="margin:0; font-size:.74rem;"><input type="checkbox" id="te-tlsfrag"><span>Multi-Chunk SNI Fragment</span></label>
+        <label class="check" style="margin:0; font-size:.74rem;"><input type="checkbox" id="te-pp2"><span>PROXY Protocol v2 (Real Client IP)</span></label>
+      </div>
+    </div>
     <div class="field"><div style="display:flex; justify-content:space-between; align-items:center;"><label style="margin:0;">Forwarded Ports (comma-separated)</label><button type="button" class="btn btn-ghost btn-sm" style="padding:2px 8px; font-size:.66rem;" onclick="openPanelSyncModal('te-ports')"><span class="mc-vi is-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span> Sync 3x-ui / Marzban</button></div><input id="te-ports" class="mono" placeholder="443,8443,2053" style="margin-top:5px;" oninput="teSchedulePortConflictCheck(); if(typeof mcSyncPortGroupPrompt==='function') mcSyncPortGroupPrompt('te')"><div class="m4-pp-res" id="te-port-warn" style="display:none; margin-top:7px;"></div><div class="flexw" id="te-pprofs" style="gap:6px; margin-top:7px;"></div><div id="mc-pg-te-box" style="display:none; margin-top:8px; padding:8px 11px; border-radius:12px; background:var(--row); border:1px dashed var(--border);"></div></div>
     <div id="te-vip-wrap" style="display:none; margin-top:8px;">
       <div class="field" style="margin-bottom:8px;">
@@ -46655,6 +47072,26 @@ function renderM4SmartState(j) {
         <div class="field" id="m4-nt-sni-wrap" style="margin-bottom:6px;"><label>SNI / Host (optional)</label><input id="m4-nt-sni" type="text" class="mono m4-bubble-inp" placeholder="e.g. www.cloudflare.com"></div>
         <div class="field" id="m4-nt-mtu-wrap" style="margin-bottom:6px;"><label>MTU (0 = Auto)</label><input id="m4-nt-mtu" type="number" class="mono m4-bubble-inp" value="0"></div>
       </div>
+      <div class="row2" id="m4-nt-mp2-wrap" style="margin-top:4px;">
+        <div class="field" style="margin-bottom:0;">
+          <label>TLS Fingerprint (uTLS)</label>
+          <select id="m4-nt-fp" class="m4-bubble-sel" style="width:100% !important;">
+            <option value="chrome">Chrome (Auto)</option>
+            <option value="firefox">Firefox</option>
+            <option value="safari">Safari</option>
+            <option value="edge">Edge</option>
+            <option value="random">Random</option>
+          </select>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label>Pacing Cap Mbps (0 = BBR Max)</label>
+          <input id="m4-nt-pacing" type="number" min="0" max="10000" class="mono m4-bubble-inp" value="0" placeholder="0 = Auto">
+        </div>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:14px; margin-top:8px;" id="m4-nt-mp2-chks">
+        <label class="check" style="margin:0; font-size:.75rem;"><input type="checkbox" id="m4-nt-tlsfrag"><span>Multi-Chunk SNI Fragment</span></label>
+        <label class="check" style="margin:0; font-size:.75rem;"><input type="checkbox" id="m4-nt-pp2"><span>PROXY Protocol v2 (Real Client IP)</span></label>
+      </div>
       <div id="m4-nt-vip-wrap" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
         <div class="field" style="margin-bottom:8px;">
           <label>Virtual IP Load-Balance / Port Distribution</label>
@@ -47898,7 +48335,7 @@ async function mcRunRoutePingAndTest(ctx, irId, frId, btn, box) {
     const recs = (r.recommendations || []).map((rec, i) => `
       <div class="rt-rec ${i === 0 ? 'is-top' : ''}">
         <div style="min-width:0;">
-          <div class="rt-rec-title">${i === 0 ? '★ ' : ''}${esc(rec.label)}</div>
+          <div class="rt-rec-title">${i === 0 ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" style="vertical-align:-1px;color:var(--yellow,#f59e0b);margin-inline-end:3px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>' : ''}${esc(rec.label)}</div>
           <div class="rt-rec-sub">${esc(fa ? rec.reason_fa : rec.reason_en)}</div>
         </div>
         <div class="rt-rec-foot">
@@ -52664,7 +53101,7 @@ function renderTunnelHealerModalBody() {
         const stClr = ev.ok ? 'var(--green, #10b981)' : 'var(--red, #ef4444)';
         return `<div style="display:flex; justify-content:space-between; gap:8px; padding:5px 8px; border-radius:8px; background:color-mix(in srgb, var(--text) 4%, transparent); font-size:.72rem;">
           <div style="min-width:0;">
-            <strong style="color:${stClr};">${ev.ok ? '✓' : '✕'} ${esc(ev.tunnel_name || ('#' + ev.tunnel_id))}</strong>
+            <strong style="color:${stClr};">${ev.ok ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg>' : '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'} ${esc(ev.tunnel_name || ('#' + ev.tunnel_id))}</strong>
             <span class="mono" style="opacity:.7;">(${esc(String(ev.engine || '').toUpperCase())})</span>
             <div style="color:var(--muted); font-size:.67rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(ev.detail || '')}">${esc(ev.reason || '')}${ev.detail ? ' — ' + esc(ev.detail) : ''}</div>
           </div>
@@ -54561,7 +54998,7 @@ async function loadOwnerMirrorPanel() {
   if ($('om-s3-bk') && r.s3_bucket) $('om-s3-bk').value = r.s3_bucket;
   if ($('om-s3-badge')) {
     $('om-s3-badge').className = 'badge mono ' + (r.s3_ready ? 'b-ok' : 'b-warn');
-    $('om-s3-badge').textContent = r.s3_ready ? 'ParsPack S3 Auto-Synced ✓' : 'Auto-Syncs on 1st GitHub Push';
+    $('om-s3-badge').textContent = r.s3_ready ? 'ParsPack S3 Auto-Synced' : 'Auto-Syncs on 1st GitHub Push';
   }
   _omSelectedIDs = new Set((cfg.relay_server_ids || []).map(x => +x));
   renderOwnerMirrorServerList();
@@ -54848,6 +55285,410 @@ async function runCleanResetAllMain() {
     if ($('scr-cancel-btn')) $('scr-cancel-btn').style.display = 'none';
   }
 }
+
+/* ═══════════════ TOOLBOX — MULTI-SERVER DNS & APT MIRROR OPTIMIZER ═══════════════ */
+const TB = {
+  catalog: null,
+  selected: new Set(),
+  statusMap: {},
+  scope: 'auto', // 'auto' | 'iran' | 'global'
+  dnsResults: null,
+  mirResults: null,
+  apTimer: null,
+  apJobId: '',
+  inited: false
+};
+
+function tbLangSync() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const setT = (id, en, f) => { const el = $(id); if (el) el.textContent = fa ? f : en; };
+  setT('tb-title', 'Toolbox — Network, DNS & APT Mirror Optimizer', 'تولباکس — بهینه‌ساز شبکه، DNS و میرور APT');
+  setT('tb-sub', 'Select servers below to inspect active DNS/Mirrors, benchmark fastest Iran/Global providers, or deploy Auto-Pilot optimization in one click.', 'سرورهای مورد نظر را انتخاب کنید تا DNS و میرور فعلی را ببینید، سریع‌ترین‌ها را تست کنید یا با یک کلیک بهینه‌سازی خودکار (Auto-Pilot) اجرا کنید.');
+  setT('tb-sc-auto', 'Auto', 'خودکار');
+  setT('tb-sc-iran', 'Iran', 'ایران');
+  setT('tb-sc-global', 'Global', 'جهانی');
+  setT('tb-lbl-ap-dns', 'DNS', 'تنظیم DNS');
+  setT('tb-lbl-ap-mir', 'Mirror', 'تنظیم میرور');
+  setT('tb-lbl-autopilot', 'Run Auto-Pilot', 'اجرای خودکار (Auto-Pilot)');
+  setT('tb-lbl-refresh', 'Probe Status', 'بررسی وضعیت');
+  setT('tb-lbl-targets', 'Target Servers', 'سرورهای مقصد');
+  setT('tb-sel-online', 'All Online', 'همه آنلاین‌ها');
+  setT('tb-sel-iran', 'Iran Only', 'فقط ایران');
+  setT('tb-sel-foreign', 'Foreign Only', 'فقط خارج');
+  setT('tb-sel-clear', 'Clear', 'لغو انتخاب');
+  setT('tb-lbl-ref', 'Benchmark Node:', 'سرور مرجع بنچمارک:');
+  setT('tb-dns-hdr', 'DNS Resolver Hub', 'مرکز تست و تغییر DNS');
+  setT('tb-lbl-dns-bench', 'Benchmark DNS', 'تست سرعت DNS');
+  setT('tb-btn-dns-custom', 'Apply Custom', 'اعمال دستی');
+  setT('tb-mir-hdr', 'APT Repository Mirror Matrix', 'ماتریس تست و تغییر میرور APT');
+  setT('tb-lbl-mir-bench', 'Benchmark Mirrors', 'تست سرعت میرورها');
+  setT('tb-btn-mir-custom', 'Apply Custom', 'اعمال دستی');
+}
+
+async function loadToolboxTab() {
+  tbLangSync();
+  if (!TB.catalog) {
+    const r = await api('api/toolbox/catalog');
+    if (r && r.ok) TB.catalog = r;
+  }
+  if (!Array.isArray(SERVERS) || !SERVERS.length) {
+    try { await syncServersQuiet(); } catch (_) {}
+  }
+  if (!TB.inited) {
+    TB.inited = true;
+    (SERVERS || []).forEach(s => { if (s.status === 'online') TB.selected.add(+s.id); });
+    if (TB.selected.size === 0 && (SERVERS || []).length) TB.selected.add(+SERVERS[0].id);
+  }
+  renderToolboxServers();
+  renderToolboxDNSList();
+  renderToolboxMirrorList();
+  refreshToolboxStatus(false);
+}
+
+function tbAllNodes() {
+  const list = [];
+  if (TB.catalog && TB.catalog.can_master) {
+    list.push({ id: 0, name: 'Master Panel (Local)', role: 'local', host: '127.0.0.1', status: 'online' });
+  }
+  (SERVERS || []).forEach(s => list.push(s));
+  return list;
+}
+
+function tbEffectiveScopeForBench() {
+  if (TB.scope === 'iran' || TB.scope === 'global') return TB.scope;
+  const bid = parseInt(($('tb-bench-srv') && $('tb-bench-srv').value) || '-1', 10);
+  const s = (SERVERS || []).find(x => +x.id === bid);
+  if (s && (s.role === 'iran' || String(s.country_code || '').toUpperCase() === 'IR')) return 'iran';
+  return 'global';
+}
+
+function setToolboxScope(sc) {
+  TB.scope = sc || 'auto';
+  document.querySelectorAll('#tb-scope-seg button').forEach(b => b.classList.toggle('active', b.dataset.tbscope === TB.scope));
+  TB.dnsResults = null;
+  TB.mirResults = null;
+  renderToolboxDNSList();
+  renderToolboxMirrorList();
+}
+
+function tbToggleServer(id) {
+  if (TB.selected.has(id)) TB.selected.delete(id);
+  else TB.selected.add(id);
+  renderToolboxServers();
+  renderToolboxDNSList();
+  renderToolboxMirrorList();
+}
+
+function tbSelectPreset(mode) {
+  TB.selected.clear();
+  const list = SERVERS || [];
+  if (mode === 'online') list.forEach(s => { if (s.status === 'online') TB.selected.add(+s.id); });
+  else if (mode === 'iran') list.forEach(s => { if (s.role === 'iran') TB.selected.add(+s.id); });
+  else if (mode === 'foreign') list.forEach(s => { if (s.role !== 'iran') TB.selected.add(+s.id); });
+  renderToolboxServers();
+  renderToolboxDNSList();
+  renderToolboxMirrorList();
+}
+
+function renderToolboxServers() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const nodes = tbAllNodes();
+  const sel = $('tb-bench-srv');
+  if (sel) {
+    const prev = sel.value;
+    sel.innerHTML = nodes.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.ipv4 || s.host || '')})</option>`).join('');
+    if (prev !== '' && nodes.some(n => String(n.id) === String(prev))) {
+      sel.value = prev;
+    } else if (TB.selected.size > 0) {
+      sel.value = String([...TB.selected][0]);
+    }
+  }
+  const cntEl = $('tb-sel-count');
+  if (cntEl) cntEl.textContent = TB.selected.size + (fa ? ' انتخاب‌شده' : ' selected');
+
+  const grid = $('tb-srv-grid');
+  if (!grid) return;
+  if (!nodes.length) {
+    grid.innerHTML = `<div class="hint" style="grid-column:1/-1;">${fa ? 'سروری ثبت نشده است.' : 'No servers added yet.'}</div>`;
+    return;
+  }
+  const chkSvg = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  grid.innerHTML = nodes.map(s => {
+    const isSel = TB.selected.has(+s.id);
+    const st = TB.statusMap[String(s.id)];
+    const roleTag = s.id === 0 ? 'MASTER' : (s.role === 'iran' ? 'IRAN' : 'FOREIGN');
+    const roleCls = s.id === 0 ? 'b-ok' : (s.role === 'iran' ? 'b-iran' : 'b-foreign');
+    const osTxt = st && st.ok ? `${st.os_id || 'linux'} ${st.os_release || ''} (${st.codename || ''})` : (st && st.error ? st.error : (fa ? 'در انتظار بررسی...' : 'Click Probe Status'));
+    const mirTxt = st && st.ok ? (st.mirror_name || 'Default') : '—';
+    const mirTip = st && st.ok ? (st.mirror_url || '') : '';
+    const dnsTxt = st && st.ok ? `${st.dns_name || 'Custom'} (${st.dns1 || 'None'}${st.dns2 && st.dns2 !== 'None' ? ', ' + st.dns2 : ''})` : '—';
+    return `<div class="tb-srv-card ${isSel ? 'selected' : ''}" onclick="tbToggleServer(${s.id})">
+      <div class="tb-srv-hd">
+        <div class="flexw" style="gap:8px; align-items:center; min-width:0;">
+          <span class="tb-srv-chk">${isSel ? chkSvg : ''}</span>
+          <div style="min-width:0;">
+            <div style="font-weight:800; font-size:.82rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(s.name)}</div>
+            <div class="mono" style="font-size:.67rem; color:var(--muted);">${esc(s.ipv4 || s.host || '')}</div>
+          </div>
+        </div>
+        <span class="badge ${roleCls} mono" style="font-size:.62rem;">${roleTag}</span>
+      </div>
+      <div class="tb-srv-meta">
+        <div class="tb-srv-kv"><span>OS</span><span class="mono" title="${esc(osTxt)}">${esc(osTxt)}</span></div>
+        <div class="tb-srv-kv"><span>APT Mirror</span><span class="mono" style="color:var(--accent);" title="${esc(mirTip)}">${esc(mirTxt)}</span></div>
+        <div class="tb-srv-kv"><span>DNS</span><span class="mono" style="color:var(--green,#10b981);" title="${esc(dnsTxt)}">${esc(dnsTxt)}</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function refreshToolboxStatus(forceToast) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const btn = $('tb-btn-refresh');
+  const ids = TB.selected.size > 0 ? [...TB.selected] : (SERVERS || []).filter(s => s.status === 'online').map(s => +s.id);
+  if (!ids.length) return;
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api('api/toolbox/status', 'POST', { server_ids: ids }, 35000);
+    if (r && r.ok && Array.isArray(r.servers)) {
+      r.servers.forEach(s => { TB.statusMap[String(s.server_id)] = s; });
+      renderToolboxServers();
+      if (forceToast) toast(fa ? 'وضعیت DNS و میرور سرورها بروزرسانی شد' : 'Server DNS & Mirror status refreshed');
+    } else if (forceToast) {
+      toast((r && r.error) || 'Probe failed', true);
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function renderToolboxDNSList() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const box = $('tb-dns-list');
+  if (!box) return;
+  const selCnt = TB.selected.size;
+  const sc = tbEffectiveScopeForBench();
+  const rows = TB.dnsResults || ((TB.catalog ? (sc === 'iran' ? TB.catalog.iran_dns : TB.catalog.global_dns) : []) || []).map(p => ({ ...p, avg_ms: -1, ok: false, preset: true }));
+  if (!rows.length) {
+    box.innerHTML = `<div class="hint">${fa ? 'فهرست DNS در دسترس نیست.' : 'No DNS entries.'}</div>`;
+    return;
+  }
+  const okRows = rows.filter(r => !r.preset && r.ok);
+  const maxMs = okRows.length ? Math.max(...okRows.map(r => r.avg_ms), 20) : 100;
+  box.innerHTML = rows.map((p, idx) => {
+    const isBest = !p.preset && p.ok && idx === 0;
+    const badge = p.preset
+      ? `<span class="badge b-foreign mono" style="font-size:.63rem;">${sc.toUpperCase()}</span>`
+      : (p.ok ? `<span class="badge b-ok mono" style="font-size:.66rem;">${p.avg_ms} ms</span>` : `<span class="badge b-err mono" style="font-size:.63rem;">Timeout</span>`);
+    const barPct = (!p.preset && p.ok) ? Math.max(12, Math.min(100, Math.round(100 - (p.avg_ms / (maxMs * 1.2)) * 85))) : 0;
+    const btnLbl = fa ? `اعمال (${selCnt})` : `Apply (${selCnt})`;
+    return `<div class="tb-res-row ${isBest ? 'is-best' : ''}">
+      <div class="tb-res-main">
+        <div class="tb-res-name"><span>${esc(p.name)}</span>${badge}</div>
+        <div class="tb-res-sub mono">${esc(p.ip1)} · ${esc(p.ip2)}</div>
+        ${barPct ? `<div class="tb-meter"><i style="width:${barPct}%;"></i></div>` : ''}
+      </div>
+      <button type="button" class="btn ${isBest ? 'btn-ok' : 'btn-ghost'} btn-sm" style="padding:4px 10px; font-size:.71rem; flex-shrink:0;" onclick="applyToolboxDNS('${esc(p.name)}','${esc(p.ip1)}','${esc(p.ip2)}', this)">${btnLbl}</button>
+    </div>`;
+  }).join('');
+}
+
+function renderToolboxMirrorList() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const box = $('tb-mir-list');
+  if (!box) return;
+  const selCnt = TB.selected.size;
+  const sc = tbEffectiveScopeForBench();
+  const rows = TB.mirResults || ((TB.catalog ? (sc === 'iran' ? TB.catalog.iran_mirrors : TB.catalog.global_mirrors) : []) || []).map(p => ({ ...p, speed_bps: 0, ok: false, preset: true }));
+  if (!rows.length) {
+    box.innerHTML = `<div class="hint">${fa ? 'فهرست میرور در دسترس نیست.' : 'No mirrors.'}</div>`;
+    return;
+  }
+  const okRows = rows.filter(r => !r.preset && r.ok);
+  const maxBps = okRows.length ? Math.max(...okRows.map(r => r.speed_bps), 1) : 1;
+  box.innerHTML = rows.map((m, idx) => {
+    const isBest = !m.preset && m.ok && idx === 0;
+    const badge = m.preset
+      ? `<span class="badge b-foreign mono" style="font-size:.63rem;">${sc.toUpperCase()}</span>`
+      : (m.ok ? `<span class="badge b-ok mono" style="font-size:.65rem;">${esc(m.speed_display)}</span>` : `<span class="badge b-err mono" style="font-size:.63rem;">Unreachable</span>`);
+    const barPct = (!m.preset && m.ok) ? Math.max(8, Math.round((m.speed_bps / maxBps) * 100)) : 0;
+    const btnLbl = fa ? `اعمال (${selCnt})` : `Apply (${selCnt})`;
+    return `<div class="tb-res-row ${isBest ? 'is-best' : ''}">
+      <div class="tb-res-main">
+        <div class="tb-res-name"><span>${esc(m.name)}</span>${badge}</div>
+        <div class="tb-res-sub mono" title="${esc(m.url)}">${esc(m.url)}</div>
+        ${barPct ? `<div class="tb-meter"><i style="width:${barPct}%;"></i></div>` : ''}
+      </div>
+      <button type="button" class="btn ${isBest ? 'btn-ok' : 'btn-ghost'} btn-sm" style="padding:4px 10px; font-size:.71rem; flex-shrink:0;" onclick="applyToolboxMirror('${esc(m.name)}','${esc(m.url)}', this)">${btnLbl}</button>
+    </div>`;
+  }).join('');
+}
+
+async function runToolboxDNSBench() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const sid = parseInt(($('tb-bench-srv') && $('tb-bench-srv').value) || '-1', 10);
+  if (sid < 0) { toast(fa ? 'یک سرور برای بنچمارک انتخاب کنید' : 'Select a benchmark server', true); return; }
+  const btn = $('tb-btn-dns-bench');
+  if (btn) btn.disabled = true;
+  if ($('tb-dns-list')) $('tb-dns-list').innerHTML = `<div class="hint mono">${fa ? 'در حال تست تاخیر سرورهای DNS...' : 'Benchmarking DNS resolvers...'}</div>`;
+  try {
+    const r = await api('api/toolbox/dns/bench', 'POST', { server_id: sid, scope: TB.scope }, 35000);
+    if (!r || !r.ok) {
+      toast((r && r.error) || 'DNS benchmark failed', true);
+      TB.dnsResults = null;
+      renderToolboxDNSList();
+      return;
+    }
+    TB.dnsResults = r.results || [];
+    renderToolboxDNSList();
+    toast(fa ? 'تست DNS کامل شد' : 'DNS benchmark complete');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function runToolboxMirrorBench() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const sid = parseInt(($('tb-bench-srv') && $('tb-bench-srv').value) || '-1', 10);
+  if (sid < 0) { toast(fa ? 'یک سرور برای بنچمارک انتخاب کنید' : 'Select a benchmark server', true); return; }
+  const btn = $('tb-btn-mir-bench');
+  if (btn) btn.disabled = true;
+  if ($('tb-mir-list')) $('tb-mir-list').innerHTML = `<div class="hint mono">${fa ? 'در حال تست سرعت میرورهای APT (موازی)...' : 'Benchmarking APT mirrors in parallel...'}</div>`;
+  try {
+    const r = await api('api/toolbox/mirror/bench', 'POST', { server_id: sid, scope: TB.scope }, 55000);
+    if (!r || !r.ok) {
+      toast((r && r.error) || 'Mirror benchmark failed', true);
+      TB.mirResults = null;
+      renderToolboxMirrorList();
+      return;
+    }
+    TB.mirResults = r.results || [];
+    if ($('tb-mir-codename') && r.codename) {
+      $('tb-mir-codename').style.display = '';
+      $('tb-mir-codename').textContent = r.codename;
+    }
+    renderToolboxMirrorList();
+    toast(fa ? 'تست سرعت میرورها کامل شد' : 'APT mirror benchmark complete');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function applyToolboxDNS(name, ip1, ip2, btn) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const ids = [...TB.selected];
+  if (!ids.length) { toast(fa ? 'حداقل یک سرور انتخاب کنید' : 'Select at least one target server', true); return; }
+  const oldTxt = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  try {
+    const r = await api('api/toolbox/dns/apply', 'POST', { server_ids: ids, name, ip1, ip2 }, 35000);
+    if (!r || !r.ok) { toast((r && r.error) || 'DNS apply failed', true); return; }
+    const okCnt = (r.results || []).filter(x => x.ok).length;
+    toast(fa ? `DNS روی ${okCnt} از ${ids.length} سرور اعمال شد` : `DNS applied on ${okCnt}/${ids.length} server(s)`);
+    refreshToolboxStatus(false);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
+  }
+}
+
+function applyToolboxCustomDNS() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const ip1 = ($('tb-dns-c1') && $('tb-dns-c1').value || '').trim();
+  const ip2 = ($('tb-dns-c2') && $('tb-dns-c2').value || '').trim() || ip1;
+  if (!ip1) { toast(fa ? 'آی‌پی DNS اول را وارد کنید' : 'Enter Primary DNS IP', true); return; }
+  applyToolboxDNS('Custom', ip1, ip2, $('tb-btn-dns-custom'));
+}
+
+async function applyToolboxMirror(name, murl, btn) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const ids = [...TB.selected];
+  if (!ids.length) { toast(fa ? 'حداقل یک سرور انتخاب کنید' : 'Select at least one target server', true); return; }
+  const oldTxt = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  try {
+    const r = await api('api/toolbox/mirror/apply', 'POST', { server_ids: ids, mirror_name: name, mirror_url: murl }, 65000);
+    if (!r || !r.ok) { toast((r && r.error) || 'Mirror apply failed', true); return; }
+    const okCnt = (r.results || []).filter(x => x.ok).length;
+    const errs = (r.results || []).filter(x => !x.ok).map(x => `${x.name}: ${x.error}`).slice(0, 2).join(' | ');
+    toast(okCnt === ids.length
+      ? (fa ? `میرور ${name} روی ${okCnt} سرور اعمال شد` : `Mirror ${name} applied on ${okCnt}/${ids.length} server(s)`)
+      : (fa ? `${okCnt}/${ids.length} موفق — ${errs}` : `${okCnt}/${ids.length} applied — ${errs}`), okCnt === 0);
+    refreshToolboxStatus(false);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
+  }
+}
+
+function applyToolboxCustomMirror() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const murl = ($('tb-mir-curl') && $('tb-mir-curl').value || '').trim();
+  if (!murl) { toast(fa ? 'آدرس میرور را وارد کنید' : 'Enter APT mirror URL', true); return; }
+  applyToolboxMirror('Custom', murl, $('tb-btn-mir-custom'));
+}
+
+async function runToolboxAutoPilot() {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const ids = [...TB.selected];
+  if (!ids.length) { toast(fa ? 'حداقل یک سرور انتخاب کنید' : 'Select at least one server', true); return; }
+  const apply_dns = !!($('tb-ap-dns') && $('tb-ap-dns').checked);
+  const apply_mirror = !!($('tb-ap-mir') && $('tb-ap-mir').checked);
+  if (!apply_dns && !apply_mirror) { toast(fa ? 'حداقل یکی از گزینه‌های DNS یا Mirror را فعال کنید' : 'Enable DNS or Mirror', true); return; }
+
+  const btn = $('tb-btn-autopilot');
+  if (btn) btn.disabled = true;
+  const r = await api('api/toolbox/autopilot', 'POST', { server_ids: ids, scope: TB.scope, apply_dns, apply_mirror });
+  if (!r || !r.ok || !r.job) {
+    if (btn) btn.disabled = false;
+    toast((r && r.error) || 'Auto-Pilot start failed', true);
+    return;
+  }
+  TB.apJobId = r.job.id;
+  renderToolboxAutoJob(r.job);
+  if (TB.apTimer) clearInterval(TB.apTimer);
+  TB.apTimer = setInterval(pollToolboxAutoPilot, 1200);
+}
+
+async function pollToolboxAutoPilot() {
+  if (!TB.apJobId) return;
+  const r = await api('api/toolbox/autopilot/status?job_id=' + encodeURIComponent(TB.apJobId));
+  if (!r || !r.ok || !r.job) return;
+  renderToolboxAutoJob(r.job);
+  if (r.job.done || !r.job.running) {
+    clearInterval(TB.apTimer);
+    TB.apTimer = null;
+    if ($('tb-btn-autopilot')) $('tb-btn-autopilot').disabled = false;
+    refreshToolboxStatus(false);
+  }
+}
+
+function renderToolboxAutoJob(job) {
+  const fa = (typeof lang !== 'undefined' && lang === 'fa');
+  const pan = $('tb-ap-panel');
+  if (pan) pan.classList.add('show');
+  if ($('tb-ap-pct')) $('tb-ap-pct').textContent = (job.percent || 0) + '%';
+  if ($('tb-ap-fill')) $('tb-ap-fill').style.width = (job.percent || 0) + '%';
+  if ($('tb-ap-title')) {
+    $('tb-ap-title').textContent = job.done
+      ? (fa ? `بهینه‌سازی خودکار روی ${job.done_count} از ${job.total_count} سرور تکمیل شد` : `Auto-Pilot finished (${job.done_count}/${job.total_count} servers)`)
+      : (fa ? `در حال بهینه‌سازی خودکار (${job.done_count}/${job.total_count})...` : `Running Auto-Pilot (${job.done_count}/${job.total_count})...`);
+  }
+  const box = $('tb-ap-list');
+  if (!box) return;
+  box.innerHTML = (job.items || []).map(it => {
+    const bCls = it.state === 'done' ? 'b-ok' : (it.state === 'error' ? 'b-err' : 'b-foreign');
+    return `<div class="tb-ap-row">
+      <div class="flexw" style="justify-content:space-between; align-items:center;">
+        <strong>${esc(it.name)} <span class="mono" style="font-size:.66rem; color:var(--muted);">(${esc(it.scope.toUpperCase())})</span></strong>
+        <span class="badge ${bCls} mono" style="font-size:.63rem;">${esc(it.state.toUpperCase())} · ${it.percent}%</span>
+      </div>
+      <div class="mono" style="font-size:.69rem; color:var(--muted);">${esc(it.stage || '')}</div>
+      ${it.dns_name ? `<div class="mono" style="font-size:.7rem; color:var(--green,#10b981);">DNS: ${esc(it.dns_name)} (${it.dns_ms}ms) [${esc(it.dns1)}, ${esc(it.dns2)}]</div>` : ''}
+      ${it.mirror_name ? `<div class="mono" style="font-size:.7rem; color:var(--accent);">Mirror: ${esc(it.mirror_name)} (${esc(it.mirror_speed || '')})</div>` : ''}
+      ${it.error ? `<div class="mono" style="font-size:.69rem; color:var(--red,#ef4444);">${esc(it.error)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
 </script>
 
 

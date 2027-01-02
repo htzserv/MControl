@@ -239,7 +239,7 @@ func mpulseProfileFor(preset string, spec mpulseTransportSpec) string {
 	switch spec.Transport {
 	case "tls-mux", "pulse-mtls", "pulse-tlsmux", "pulse-reality", "pulse-realitymux", "pulse-xhttps", "pulse-xhttpsmux", "pulse-tls", "pulse-grpc", "pulse-ws", "pulse-stealth", "pulse-dns", "pulse-icmp":
 		return "stealth"
-	case "tcp-direct", "tcp-mux", "pulse-splice", "pulse-xhttp", "pulse-xhttpmux":
+	case "tcp-direct", "tcp-mux", "pulse-tcpmux", "pulse-splice", "pulse-xhttp", "pulse-xhttpmux":
 		return "balanced"
 	}
 	return "gaming"

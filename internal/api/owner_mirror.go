@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -15,7 +16,10 @@ import (
 	"time"
 
 	"github.com/htzserv/MControl/internal/db"
+	"github.com/htzserv/MControl/internal/sshclient"
 )
+
+var safeOwnerGHRepoRx = regexp.MustCompile(`^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$`)
 
 const (
 	ownerMirrorCfgKey  = "owner_mirror_cfg_json"
@@ -239,6 +243,9 @@ func (h *Handler) handleOwnerMirrorGetConfig(w http.ResponseWriter, r *http.Requ
 	var liveCopy *ownerMirrorLiveJob
 	if ownerMirrorLive != nil {
 		cp := *ownerMirrorLive
+		if len(ownerMirrorLive.Relays) > 0 {
+			cp.Relays = append([]string(nil), ownerMirrorLive.Relays...)
+		}
 		liveCopy = &cp
 	}
 	ownerMirrorMu.Unlock()
@@ -327,6 +334,9 @@ func (h *Handler) handleOwnerMirrorLive(w http.ResponseWriter, r *http.Request) 
 	var liveCopy *ownerMirrorLiveJob
 	if ownerMirrorLive != nil {
 		cp := *ownerMirrorLive
+		if len(ownerMirrorLive.Relays) > 0 {
+			cp.Relays = append([]string(nil), ownerMirrorLive.Relays...)
+		}
 		liveCopy = &cp
 	}
 	ownerMirrorMu.Unlock()
@@ -961,6 +971,10 @@ func (h *Handler) handleOwnerMirrorRunner(w http.ResponseWriter, r *http.Request
 	if repo == "" {
 		repo = "htzserv/MControl"
 	}
+	if !safeOwnerGHRepoRx.MatchString(repo) {
+		fail(w, http.StatusBadRequest, "invalid GitHub repository format (expected owner/repo)")
+		return
+	}
 	ids := req.ServerIDs
 	if len(ids) == 0 {
 		ids = cfg.RelayServerIDs
@@ -1032,7 +1046,7 @@ fi`
 export RUNNER_ALLOW_RUNASROOT=1
 ARCH=$(uname -m)
 RARCH="x64"
-[ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ] && RARCH="arm64"
+if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then RARCH="arm64"; fi
 command -v aws >/dev/null 2>&1 || {
   if command -v apt-get >/dev/null 2>&1; then
     DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null 2>&1 || true
@@ -1047,11 +1061,11 @@ if [ ! -x ./run.sh ]; then
   curl -fsSL "https://github.com/actions/runner/releases/download/v${VER}/actions-runner-linux-${RARCH}-${VER}.tar.gz" -o runner.tgz
   tar -xzf runner.tgz && rm -f runner.tgz
 fi
-./config.sh --unattended --replace --url "https://github.com/%s" --token %q --name %q --labels "self-hosted,linux,parspack-sync"
+./config.sh --unattended --replace --url %s --token %s --name %s --labels "self-hosted,linux,parspack-sync"
 ./svc.sh install root
 ./svc.sh start
 echo "RUNNER_INSTALLED_OK"
-`, repo, tok, runnerName)
+`, sshclient.ShQuote("https://github.com/"+repo), sshclient.ShQuote(tok), sshclient.ShQuote(runnerName))
 				res := h.runOnServer(srv, cmd, 120*time.Second)
 				if res.Err == nil && strings.Contains(res.Output, "RUNNER_INSTALLED_OK") {
 					results[idx] = runnerResult{ServerID: id, Name: srv.Name, OK: true, Active: true, Message: "Runner installed & online (" + runnerName + ")"}
@@ -1070,7 +1084,7 @@ echo "RUNNER_INSTALLED_OK"
 				tok := strings.TrimSpace(req.RegToken)
 				rmConf := ""
 				if tok != "" {
-					rmConf = fmt.Sprintf(`RUNNER_ALLOW_RUNASROOT=1 ./config.sh remove --token %q >/dev/null 2>&1 || true`, tok)
+					rmConf = fmt.Sprintf(`RUNNER_ALLOW_RUNASROOT=1 ./config.sh remove --token %s >/dev/null 2>&1 || true`, sshclient.ShQuote(tok))
 				}
 				cmd := fmt.Sprintf(`if [ -d /opt/mc-gh-runner ]; then
   cd /opt/mc-gh-runner

@@ -2019,6 +2019,10 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
       </button>
 
       <div class="wa-dr-grp" data-i="dr_tools">ابزارها و فایل‌ها</div>
+      <button type="button" class="wa-dr-item" data-view="toolbox" onclick="waGoDrawer('toolbox')">
+        <span class="wa-dr-item-l"><span class="wa-dr-ico" style="color:var(--accent);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span><span data-i="m_toolbox">تولباکس (DNS و میرور)</span></span>
+        <span class="wa-pill sky mono">OPT</span>
+      </button>
       <button type="button" class="wa-dr-item" data-view="terminal" onclick="waCloseDrawer(); waOpenTermius('hosts')">
         <span class="wa-dr-item-l"><span class="wa-dr-ico" style="color:#35d07f;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span><span data-i="m_terminal">ترمینال و SFTP (Termius)</span></span>
         <span class="wa-pill ok mono" id="dr-tmu-st">SSH</span>
@@ -2707,6 +2711,77 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
         <button type="button" class="wa-btn pri sm" onclick="waSaveDCConfig()" data-i="btn_save">ذخیره</button>
       </div>
       <div id="dc-list"><div class="wa-empty">---</div></div>
+    </section>
+
+
+    <!-- ─── DRAWER MODULE: TOOLBOX (DNS & APT MIRROR OPTIMIZER) ─── -->
+    <section id="view-toolbox" class="wa-view">
+      <div class="wa-sub-hdr">
+        <strong data-i="m_toolbox">تولباکس (DNS و میرور)</strong>
+        <button type="button" class="wa-btn sm" id="wtb-ref-btn" onclick="waToolboxRefreshStatus(true)" data-i="btn_probe">بررسی وضعیت</button>
+      </div>
+
+      <!-- Target Servers Multi-Select -->
+      <div class="wa-card">
+        <div class="wa-between" style="margin-bottom:8px;">
+          <strong style="font-size:.82rem;" data-i="tb_targets">سرورهای انتخابی</strong>
+          <span class="wa-pill sky mono" id="wtb-sel-cnt">0</span>
+        </div>
+        <div class="wa-chips" style="margin-bottom:8px;">
+          <button type="button" class="wa-chip" onclick="waTbSelectPreset('online')" data-i="tb_all_on">همه آنلاین</button>
+          <button type="button" class="wa-chip" onclick="waTbSelectPreset('iran')" data-i="tb_ir_only">ایران</button>
+          <button type="button" class="wa-chip" onclick="waTbSelectPreset('foreign')" data-i="tb_fr_only">خارج</button>
+          <button type="button" class="wa-chip" onclick="waTbSelectPreset('clear')" data-i="btn_clear">پاک‌سازی</button>
+        </div>
+        <div id="wtb-srv-list" style="display:flex; flex-direction:column; gap:7px;"></div>
+      </div>
+
+      <!-- Auto-Pilot Card -->
+      <div class="wa-card">
+        <div class="wa-between" style="margin-bottom:8px;">
+          <strong style="font-size:.83rem;">Auto-Pilot Optimizer</strong>
+          <div class="wa-row" style="gap:4px;" id="wtb-scope-chips">
+            <button type="button" class="wa-chip active" data-wtbsc="auto" onclick="waSetTbScope('auto')">Auto</button>
+            <button type="button" class="wa-chip" data-wtbsc="iran" onclick="waSetTbScope('iran')">Iran</button>
+            <button type="button" class="wa-chip" data-wtbsc="global" onclick="waSetTbScope('global')">Global</button>
+          </div>
+        </div>
+        <div class="wa-row" style="gap:10px; margin-bottom:10px;">
+          <label class="wa-check-row" style="flex:1; margin:0; padding:6px 9px;"><span>DNS</span><input type="checkbox" id="wtb-ap-dns" checked></label>
+          <label class="wa-check-row" style="flex:1; margin:0; padding:6px 9px;"><span>APT Mirror</span><input type="checkbox" id="wtb-ap-mir" checked></label>
+        </div>
+        <button type="button" class="wa-btn ok" style="width:100%;" id="wtb-ap-btn" onclick="waRunTbAutoPilot()" data-i="tb_run_ap">اجرای بهینه‌سازی خودکار (Auto-Pilot)</button>
+        <div id="wtb-ap-box" class="hidden" style="margin-top:10px;"></div>
+      </div>
+
+      <!-- Benchmark & Manual Switcher -->
+      <div class="wa-card">
+        <div class="wa-field" style="margin-bottom:8px;">
+          <label data-i="tb_bench_node">سرور مرجع بنچمارک</label>
+          <select id="wtb-bench-srv" class="wa-sel"></select>
+        </div>
+        <div class="wa-chips" style="margin-bottom:10px;">
+          <button type="button" class="wa-chip active" id="wtb-sub-dns" onclick="waSwitchTbSub('dns')">DNS Hub</button>
+          <button type="button" class="wa-chip" id="wtb-sub-mir" onclick="waSwitchTbSub('mirror')">APT Mirrors</button>
+        </div>
+
+        <div id="wtb-pane-dns">
+          <button type="button" class="wa-btn sky sm" style="width:100%; margin-bottom:9px;" id="wtb-dns-bench-btn" onclick="waRunTbDNSBench()" data-i="tb_bench_dns">تست سرعت DNS</button>
+          <div id="wtb-dns-list" style="display:flex; flex-direction:column; gap:6px; max-height:320px; overflow-y:auto;"></div>
+          <div class="wa-grid2" style="margin-top:9px; gap:6px;">
+            <input id="wtb-dns-c1" class="wa-inp mono" placeholder="Primary IP">
+            <input id="wtb-dns-c2" class="wa-inp mono" placeholder="Secondary IP">
+          </div>
+          <button type="button" class="wa-btn sm" style="width:100%; margin-top:6px;" onclick="waApplyTbCustomDNS()" data-i="tb_apply_custom">اعمال دستی روی سرورهای انتخابی</button>
+        </div>
+
+        <div id="wtb-pane-mir" class="hidden">
+          <button type="button" class="wa-btn sky sm" style="width:100%; margin-bottom:9px;" id="wtb-mir-bench-btn" onclick="waRunTbMirrorBench()" data-i="tb_bench_mir">تست سرعت میرورهای APT</button>
+          <div id="wtb-mir-list" style="display:flex; flex-direction:column; gap:6px; max-height:320px; overflow-y:auto;"></div>
+          <input id="wtb-mir-curl" class="wa-inp mono" style="margin-top:9px;" placeholder="https://mirror.arvancloud.ir/ubuntu">
+          <button type="button" class="wa-btn sm" style="width:100%; margin-top:6px;" onclick="waApplyTbCustomMirror()" data-i="tb_apply_custom">اعمال دستی روی سرورهای انتخابی</button>
+        </div>
+      </div>
     </section>
 
     <!-- ─── DRAWER MODULE: TERMINAL ─── -->
@@ -3523,6 +3598,28 @@ body.light .wa-err-box { color: #be123c; background: rgba(225, 29, 72, 0.1); }
           </div>
         </div>
         <div class="wa-field" id="mt-sni-wrap"><label>SNI <span style="opacity:.6;">(optional)</span></label><input id="mt-sni" class="wa-inp mono" placeholder="www.cloudflare.com"></div>
+        <div id="mt-mp2-opts">
+          <div class="wa-grid2">
+            <div class="wa-field"><label>TLS Fingerprint (uTLS)</label>
+              <select id="mt-fp" class="wa-sel">
+                <option value="chrome">Chrome (Auto)</option>
+                <option value="firefox">Firefox</option>
+                <option value="safari">Safari</option>
+                <option value="edge">Edge</option>
+                <option value="random">Random</option>
+              </select>
+            </div>
+            <div class="wa-field"><label>Pacing Mbps (0=Max)</label><input id="mt-pacing" type="number" min="0" max="10000" class="wa-inp mono" value="0"></div>
+          </div>
+          <label class="wa-check-row">
+            <span>Multi-Chunk SNI Fragment</span>
+            <input type="checkbox" id="mt-tlsfrag">
+          </label>
+          <label class="wa-check-row">
+            <span>PROXY Protocol v2 (Real Client IP)</span>
+            <input type="checkbox" id="mt-pp2">
+          </label>
+        </div>
         <div id="mt-edit-extra" class="hidden">
           <div class="wa-field"><label id="mt-tok-lbl">Token <span style="opacity:.6;">(optional)</span></label><input id="mt-tok" class="wa-inp mono" placeholder="auto / keep existing"></div>
           <div class="wa-grid2">
@@ -4308,7 +4405,7 @@ const I18N = {
   mon_bot_ssl: 'هشدار انقضای SSL', mon_bot_ssld: 'روز قبل از انقضا', pub_st_t: 'صفحه عمومی وضعیت (/status)', pub_st_en: 'فعال‌سازی صفحه عمومی بدون لاگین', pub_st_title: 'عنوان صفحه', pub_st_thm: 'تم صفحه',
   hl_alert_note: 'حالت پایدار Alert-Only: ریستارت خودکار تانل غیرفعال است و فقط در قطعی واقعی هشدار تلگرام ارسال می‌شود.', rep_on: 'فعال (طبق بازه بات مانیتور)',
     m_benchmark: 'بنچمارک و تست سرعت', m_monitors: 'مانیتورینگ و آپتایم', m_outbound: 'اوتباند (Xray Core)', m_domains: 'دامنه‌ها و Cloud DNS',
-    m_healer: 'هیلر هوشمند تانل‌ها', m_terminal: 'ترمینال و SFTP (Termius)', m_storage: 'استوریج باکس',
+    m_healer: 'هیلر هوشمند تانل‌ها', m_toolbox: 'تولباکس (DNS و میرور)', tb_targets: 'سرورهای انتخابی', tb_all_on: 'همه آنلاین', tb_ir_only: 'ایران', tb_fr_only: 'خارج', tb_run_ap: 'اجرای بهینه‌سازی خودکار (Auto-Pilot)', tb_bench_node: 'سرور مرجع بنچمارک', tb_bench_dns: 'تست سرعت DNS', tb_bench_mir: 'تست سرعت میرورهای APT', tb_apply_custom: 'اعمال دستی روی سرورهای انتخابی', btn_probe: 'بررسی وضعیت', m_terminal: 'ترمینال و SFTP (Termius)', m_storage: 'استوریج باکس',
     m_backup: 'بکاپ و ریستور', m_updates: 'لایسنس و بروزرسانی', m_settings: 'تنظیمات و امنیت',
     sw_test: 'رابط جدید (تست)', test_short: 'تست', ui_test_lbl: 'رابط کاربری جدید (تست)',
     sw_desktop: 'باز کردن نسخه کامل دسکتاپ', desk_short: 'نسخه دسکتاپ', logout: 'خروج از حساب',
@@ -4412,7 +4509,7 @@ const I18N = {
   mon_bot_ssl: 'SSL Expiry Warning', mon_bot_ssld: 'Warn Days Before', pub_st_t: 'Public Status Page (/status)', pub_st_en: 'Enable Login-Free /status Page', pub_st_title: 'Page Title', pub_st_thm: 'Page Theme',
   hl_alert_note: 'Alert-Only Stability Mode: automatic restarts are disabled; Telegram alerts fire only on confirmed outages.', rep_on: 'Enabled (uses Monitor Bot interval)',
     m_benchmark: 'Speed & Engine Benchmark', m_monitors: 'Uptime & Monitors', m_outbound: 'Outbound (Xray Core)', m_domains: 'Domains & Cloud DNS',
-    m_healer: 'Tunnel Auto-Healer', m_terminal: 'Terminal & SFTP (Termius)', m_storage: 'Storage Box',
+    m_healer: 'Tunnel Auto-Healer', m_toolbox: 'Toolbox (DNS & Mirror)', tb_targets: 'Target Servers', tb_all_on: 'All Online', tb_ir_only: 'Iran', tb_fr_only: 'Foreign', tb_run_ap: 'Run Auto-Pilot Optimization', tb_bench_node: 'Benchmark Server', tb_bench_dns: 'Benchmark DNS', tb_bench_mir: 'Benchmark APT Mirrors', tb_apply_custom: 'Apply Custom to Selected', btn_probe: 'Probe Status', m_terminal: 'Terminal & SFTP (Termius)', m_storage: 'Storage Box',
     m_backup: 'Backup & Restore', m_updates: 'License & Updates', m_settings: 'Settings & Security',
     sw_test: 'New Interface (Test)', test_short: 'Test UI', ui_test_lbl: 'New Network UI (Test)',
     sw_desktop: 'Open Full Desktop Panel', desk_short: 'Desktop UI', logout: 'Sign Out',
@@ -4842,6 +4939,7 @@ function waGo(view, swipeDir) {
   else if (view === 'outbound') waLoadOutbound();
   else if (view === 'domains') waLoadDomains();
   else if (view === 'datacenters') waLoadDatacenters();
+  else if (view === 'toolbox') waLoadToolbox();
   else if (view === 'terminal') waFillTermServers();
   else if (view === 'storage') { waSwitchStorageSub('box'); waLoadStorage(); }
   else if (view === 'telegram') { waSwitchTgSub('bot'); waLoadTelegram(); waLoadMonNotifyCfg(true); waLoadHealer(); }
@@ -7299,7 +7397,7 @@ async function waRunRoutePingAndTest() {
     }
     const pills = [];
     const addP = (lbl, st) => {
-      if (!st) return;
+      if (!st || st.icmp_blocked) return;
       const ok = !!st.ok;
       pills.push(`<span class="wa-pill ${ok ? 'ok' : 'bad'} mono" style="font-size:.67rem;">${esc(lbl)}: ${ok ? (st.ms + 'ms') : 'Fail'}</span>`);
     };
@@ -7311,8 +7409,16 @@ async function waRunRoutePingAndTest() {
       pills.push(`<span class="wa-pill ${ck.ok ? 'ok' : 'warn'} mono" style="font-size:.66rem;">${esc(lang === 'fa' ? ck.label_fa : ck.label_en)}: ${esc(ck.detail || '')}</span>`);
     });
     const diag = lang === 'fa' ? (r.diagnosis_fa || r.diagnosis_en || '') : (r.diagnosis_en || '');
+    const recs = r.recommendations || [];
+    window._waLastRouteRecs = recs;
     let html = `<div class="wa-row" style="gap:5px;flex-wrap:wrap;">${pills.join('')}</div>`;
     if (diag) html += `<div style="font-size:.72rem;padding:6px 8px;border-radius:9px;background:var(--surface2);border:1px solid var(--border);">${esc(diag)}</div>`;
+    if (recs.length) {
+      html += recs.map((rc, i) => `<button type="button" class="wa-btn ${i === 0 ? 'ok' : ''} sm" style="width:100%;justify-content:space-between;text-align:start;padding:7px 10px;" onclick="waApplyRouteRec(${i})">
+        <span style="font-weight:800;">#${rc.rank} ${esc(rc.label)}</span>
+        <span class="mono" style="font-size:.68rem;opacity:.85;">${rc.score}%</span>
+      </button>`).join('');
+    }
     if (box) box.innerHTML = html;
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = lang === 'fa' ? 'پینگ و تست' : 'Ping & Test'; }
@@ -12072,6 +12178,240 @@ async function tmuS2sExecute() {
     btn.disabled = false;
     btn.textContent = 'Start Server-to-Server Transfer';
   }
+}
+
+
+/* ── WebApp / MiniApp Toolbox (DNS & APT Mirror Optimizer) ── */
+const WATB = { catalog: null, selected: new Set(), statusMap: {}, scope: 'auto', sub: 'dns', dnsRes: null, mirRes: null, timer: null, jobId: '', inited: false };
+
+async function waLoadToolbox() {
+  if (!WATB.catalog) {
+    const r = await api('api/toolbox/catalog');
+    if (r && r.ok) WATB.catalog = r;
+  }
+  if (!SERVERS.length) {
+    try { await waLoadServers(); } catch (_) {}
+  }
+  if (!WATB.inited) {
+    WATB.inited = true;
+    SERVERS.forEach(s => { if (s.status === 'online') WATB.selected.add(+s.id); });
+    if (WATB.selected.size === 0 && SERVERS.length) WATB.selected.add(+SERVERS[0].id);
+  }
+  waRenderTbServers();
+  waRenderTbDNS();
+  waRenderTbMirrors();
+  waToolboxRefreshStatus(false);
+}
+function waTbNodes() {
+  const list = [];
+  if (WATB.catalog && WATB.catalog.can_master) list.push({ id: 0, name: 'Master (Local)', role: 'local', host: '127.0.0.1', status: 'online' });
+  SERVERS.forEach(s => list.push(s));
+  return list;
+}
+function waTbToggleSrv(id) {
+  if (WATB.selected.has(id)) WATB.selected.delete(id); else WATB.selected.add(id);
+  waRenderTbServers(); waRenderTbDNS(); waRenderTbMirrors();
+}
+function waTbSelectPreset(m) {
+  WATB.selected.clear();
+  if (m === 'online') SERVERS.forEach(s => { if (s.status === 'online') WATB.selected.add(+s.id); });
+  else if (m === 'iran') SERVERS.forEach(s => { if (s.role === 'iran') WATB.selected.add(+s.id); });
+  else if (m === 'foreign') SERVERS.forEach(s => { if (s.role !== 'iran') WATB.selected.add(+s.id); });
+  waRenderTbServers(); waRenderTbDNS(); waRenderTbMirrors();
+}
+function waSetTbScope(sc) {
+  WATB.scope = sc || 'auto';
+  document.querySelectorAll('#wtb-scope-chips .wa-chip').forEach(b => b.classList.toggle('active', b.dataset.wtbsc === WATB.scope));
+  WATB.dnsRes = null; WATB.mirRes = null;
+  waRenderTbDNS(); waRenderTbMirrors();
+}
+function waSwitchTbSub(sub) {
+  WATB.sub = sub;
+  if ($('wtb-sub-dns')) $('wtb-sub-dns').classList.toggle('active', sub === 'dns');
+  if ($('wtb-sub-mir')) $('wtb-sub-mir').classList.toggle('active', sub === 'mirror');
+  if ($('wtb-pane-dns')) $('wtb-pane-dns').classList.toggle('hidden', sub !== 'dns');
+  if ($('wtb-pane-mir')) $('wtb-pane-mir').classList.toggle('hidden', sub !== 'mirror');
+}
+function waTbEffScope() {
+  if (WATB.scope === 'iran' || WATB.scope === 'global') return WATB.scope;
+  const bid = parseInt(($('wtb-bench-srv') && $('wtb-bench-srv').value) || '-1', 10);
+  const s = SERVERS.find(x => +x.id === bid);
+  return (s && (s.role === 'iran' || String(s.country_code || '').toUpperCase() === 'IR')) ? 'iran' : 'global';
+}
+function waRenderTbServers() {
+  const nodes = waTbNodes();
+  if ($('wtb-sel-cnt')) $('wtb-sel-cnt').textContent = String(WATB.selected.size);
+  const sel = $('wtb-bench-srv');
+  if (sel) {
+    const prev = sel.value;
+    sel.innerHTML = nodes.map(s => `<option value="${s.id}">${esc(s.name)} (${esc(s.ipv4 || s.host || '')})</option>`).join('');
+    if (prev !== '' && nodes.some(n => String(n.id) === String(prev))) sel.value = prev;
+    else if (WATB.selected.size > 0) sel.value = String([...WATB.selected][0]);
+  }
+  const box = $('wtb-srv-list');
+  if (!box) return;
+  box.innerHTML = nodes.map(s => {
+    const on = WATB.selected.has(+s.id);
+    const st = WATB.statusMap[String(s.id)];
+    const sub = st && st.ok
+      ? `${st.mirror_name || 'Default'} · DNS: ${st.dns1 || 'None'}`
+      : (st && st.error ? st.error : (s.ipv4 || s.host || ''));
+    return `<button type="button" class="wa-btn ${on ? 'sky' : ''} sm" style="width:100%; justify-content:space-between; text-align:start; padding:8px 10px;" onclick="waTbToggleSrv(${s.id})">
+      <span style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+        <strong>${esc(s.name)}</strong>
+        <span class="mono" style="display:block; font-size:.66rem; opacity:.8; overflow:hidden; text-overflow:ellipsis;">${esc(sub)}</span>
+      </span>
+      <span class="wa-pill ${on ? 'ok' : ''} mono" style="flex-shrink:0;">${on ? 'ON' : (s.role === 'iran' ? 'IR' : (s.id === 0 ? 'LOC' : 'FR'))}</span>
+    </button>`;
+  }).join('') || '<div class="wa-empty">---</div>';
+}
+async function waToolboxRefreshStatus(showToast) {
+  const ids = WATB.selected.size > 0 ? [...WATB.selected] : SERVERS.filter(s => s.status === 'online').map(s => +s.id);
+  if (!ids.length) return;
+  if ($('wtb-ref-btn')) $('wtb-ref-btn').disabled = true;
+  try {
+    const r = await api('api/toolbox/status', 'POST', { server_ids: ids }, 35000);
+    if (r && r.ok && Array.isArray(r.servers)) {
+      r.servers.forEach(s => { WATB.statusMap[String(s.server_id)] = s; });
+      waRenderTbServers();
+      if (showToast) toast(lang === 'fa' ? 'وضعیت سرورها بروزرسانی شد' : 'Status refreshed');
+    }
+  } finally {
+    if ($('wtb-ref-btn')) $('wtb-ref-btn').disabled = false;
+  }
+}
+function waRenderTbDNS() {
+  const box = $('wtb-dns-list');
+  if (!box) return;
+  const sc = waTbEffScope();
+  const rows = WATB.dnsRes || ((WATB.catalog ? (sc === 'iran' ? WATB.catalog.iran_dns : WATB.catalog.global_dns) : []) || []).map(p => ({ ...p, avg_ms: -1, ok: false, preset: true }));
+  box.innerHTML = rows.map((p, i) => {
+    const badge = p.preset ? sc.toUpperCase() : (p.ok ? (p.avg_ms + 'ms') : 'Timeout');
+    return `<div class="wa-between" style="padding:7px 9px; border-radius:11px; background:var(--surface2); border:1px solid var(--border); gap:8px;">
+      <div style="min-width:0;">
+        <div style="font-size:.76rem; font-weight:800;">${esc(p.name)} <span class="wa-pill ${p.ok ? 'ok' : (p.preset ? 'sky' : 'bad')} mono" style="font-size:.62rem;">${esc(badge)}</span></div>
+        <div class="mono" style="font-size:.66rem; color:var(--muted);">${esc(p.ip1)} · ${esc(p.ip2)}</div>
+      </div>
+      <button type="button" class="wa-btn ${(!p.preset && p.ok && i === 0) ? 'ok' : ''} sm" onclick="waApplyTbDNS('${esc(p.name)}','${esc(p.ip1)}','${esc(p.ip2)}')">${lang === 'fa' ? 'اعمال' : 'Apply'}</button>
+    </div>`;
+  }).join('');
+}
+function waRenderTbMirrors() {
+  const box = $('wtb-mir-list');
+  if (!box) return;
+  const sc = waTbEffScope();
+  const rows = WATB.mirRes || ((WATB.catalog ? (sc === 'iran' ? WATB.catalog.iran_mirrors : WATB.catalog.global_mirrors) : []) || []).map(p => ({ ...p, speed_bps: 0, ok: false, preset: true }));
+  box.innerHTML = rows.map((m, i) => {
+    const badge = m.preset ? sc.toUpperCase() : (m.ok ? m.speed_display : 'Fail');
+    return `<div class="wa-between" style="padding:7px 9px; border-radius:11px; background:var(--surface2); border:1px solid var(--border); gap:8px;">
+      <div style="min-width:0;">
+        <div style="font-size:.76rem; font-weight:800;">${esc(m.name)} <span class="wa-pill ${m.ok ? 'ok' : (m.preset ? 'sky' : 'bad')} mono" style="font-size:.62rem;">${esc(badge)}</span></div>
+        <div class="mono" style="font-size:.64rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(m.url)}</div>
+      </div>
+      <button type="button" class="wa-btn ${(!m.preset && m.ok && i === 0) ? 'ok' : ''} sm" onclick="waApplyTbMirror('${esc(m.name)}','${esc(m.url)}')">${lang === 'fa' ? 'اعمال' : 'Apply'}</button>
+    </div>`;
+  }).join('');
+}
+async function waRunTbDNSBench() {
+  const sid = parseInt(($('wtb-bench-srv') && $('wtb-bench-srv').value) || '-1', 10);
+  if (sid < 0) return;
+  const btn = $('wtb-dns-bench-btn');
+  if (btn) btn.disabled = true;
+  if ($('wtb-dns-list')) $('wtb-dns-list').innerHTML = `<div class="wa-empty">${lang === 'fa' ? 'در حال تست DNS...' : 'Testing DNS...'}</div>`;
+  try {
+    const r = await api('api/toolbox/dns/bench', 'POST', { server_id: sid, scope: WATB.scope }, 35000);
+    if (r && r.ok) { WATB.dnsRes = r.results || []; waRenderTbDNS(); }
+    else toast((r && r.error) || 'Failed', true);
+  } finally { if (btn) btn.disabled = false; }
+}
+async function waRunTbMirrorBench() {
+  const sid = parseInt(($('wtb-bench-srv') && $('wtb-bench-srv').value) || '-1', 10);
+  if (sid < 0) return;
+  const btn = $('wtb-mir-bench-btn');
+  if (btn) btn.disabled = true;
+  if ($('wtb-mir-list')) $('wtb-mir-list').innerHTML = `<div class="wa-empty">${lang === 'fa' ? 'در حال تست سرعت میرورها...' : 'Testing APT mirrors...'}</div>`;
+  try {
+    const r = await api('api/toolbox/mirror/bench', 'POST', { server_id: sid, scope: WATB.scope }, 55000);
+    if (r && r.ok) { WATB.mirRes = r.results || []; waRenderTbMirrors(); }
+    else toast((r && r.error) || 'Failed', true);
+  } finally { if (btn) btn.disabled = false; }
+}
+async function waApplyTbDNS(name, ip1, ip2) {
+  const ids = [...WATB.selected];
+  if (!ids.length) { toast(lang === 'fa' ? 'سروری انتخاب نشده' : 'Select servers first', true); return; }
+  const r = await api('api/toolbox/dns/apply', 'POST', { server_ids: ids, name, ip1, ip2 }, 35000);
+  if (r && r.ok) {
+    const ok = (r.results || []).filter(x => x.ok).length;
+    toast((lang === 'fa' ? 'DNS اعمال شد: ' : 'DNS applied: ') + ok + '/' + ids.length);
+    waToolboxRefreshStatus(false);
+  } else toast((r && r.error) || 'Failed', true);
+}
+function waApplyTbCustomDNS() {
+  const ip1 = ($('wtb-dns-c1') && $('wtb-dns-c1').value || '').trim();
+  const ip2 = ($('wtb-dns-c2') && $('wtb-dns-c2').value || '').trim() || ip1;
+  if (!ip1) { toast(lang === 'fa' ? 'آی‌پی DNS را وارد کنید' : 'Enter DNS IP', true); return; }
+  waApplyTbDNS('Custom', ip1, ip2);
+}
+async function waApplyTbMirror(name, murl) {
+  const ids = [...WATB.selected];
+  if (!ids.length) { toast(lang === 'fa' ? 'سروری انتخاب نشده' : 'Select servers first', true); return; }
+  toast(lang === 'fa' ? 'در حال اعمال میرور و آپدیت APT...' : 'Applying mirror & updating APT...');
+  const r = await api('api/toolbox/mirror/apply', 'POST', { server_ids: ids, mirror_name: name, mirror_url: murl }, 65000);
+  if (r && r.ok) {
+    const ok = (r.results || []).filter(x => x.ok).length;
+    toast((lang === 'fa' ? 'میرور اعمال شد: ' : 'Mirror applied: ') + ok + '/' + ids.length, ok === 0);
+    waToolboxRefreshStatus(false);
+  } else toast((r && r.error) || 'Failed', true);
+}
+function waApplyTbCustomMirror() {
+  const u = ($('wtb-mir-curl') && $('wtb-mir-curl').value || '').trim();
+  if (!u) { toast(lang === 'fa' ? 'آدرس میرور را وارد کنید' : 'Enter mirror URL', true); return; }
+  waApplyTbMirror('Custom', u);
+}
+async function waRunTbAutoPilot() {
+  const ids = [...WATB.selected];
+  if (!ids.length) { toast(lang === 'fa' ? 'حداقل یک سرور انتخاب کنید' : 'Select at least one server', true); return; }
+  const apply_dns = !!($('wtb-ap-dns') && $('wtb-ap-dns').checked);
+  const apply_mirror = !!($('wtb-ap-mir') && $('wtb-ap-mir').checked);
+  if (!apply_dns && !apply_mirror) return;
+  if ($('wtb-ap-btn')) $('wtb-ap-btn').disabled = true;
+  const r = await api('api/toolbox/autopilot', 'POST', { server_ids: ids, scope: WATB.scope, apply_dns, apply_mirror });
+  if (!r || !r.ok || !r.job) {
+    if ($('wtb-ap-btn')) $('wtb-ap-btn').disabled = false;
+    toast((r && r.error) || 'Failed', true);
+    return;
+  }
+  WATB.jobId = r.job.id;
+  waRenderTbAutoJob(r.job);
+  if (WATB.timer) clearInterval(WATB.timer);
+  WATB.timer = setInterval(async () => {
+    const st = await api('api/toolbox/autopilot/status?job_id=' + encodeURIComponent(WATB.jobId));
+    if (!st || !st.ok || !st.job) return;
+    waRenderTbAutoJob(st.job);
+    if (st.job.done || !st.job.running) {
+      clearInterval(WATB.timer); WATB.timer = null;
+      if ($('wtb-ap-btn')) $('wtb-ap-btn').disabled = false;
+      waToolboxRefreshStatus(false);
+    }
+  }, 1300);
+}
+function waRenderTbAutoJob(job) {
+  const box = $('wtb-ap-box');
+  if (!box) return;
+  box.classList.remove('hidden');
+  box.innerHTML = `<div class="wa-between" style="font-size:.73rem; margin-bottom:5px;">
+      <strong>${job.done ? (lang === 'fa' ? 'تکمیل شد' : 'Completed') : (lang === 'fa' ? 'در حال اجرا...' : 'Running...')} (${job.done_count}/${job.total_count})</strong>
+      <span class="mono">${job.percent || 0}%</span>
+    </div>
+    <div style="height:6px; border-radius:999px; background:var(--surface2); overflow:hidden; margin-bottom:8px;">
+      <div style="height:100%; width:${job.percent || 0}%; background:var(--green); transition:width .3s;"></div>
+    </div>` + (job.items || []).map(it => `<div style="padding:7px 9px; border-radius:10px; background:var(--surface2); border:1px solid var(--border); margin-bottom:5px; font-size:.71rem;">
+      <div class="wa-between"><strong>${esc(it.name)}</strong><span class="wa-pill ${it.state === 'done' ? 'ok' : (it.state === 'error' ? 'bad' : 'sky')} mono">${esc(it.state.toUpperCase())}</span></div>
+      <div class="mono" style="color:var(--muted); margin-top:2px;">${esc(it.stage || '')}</div>
+      ${it.dns_name ? `<div class="mono" style="color:var(--green);">DNS: ${esc(it.dns_name)} (${it.dns_ms}ms)</div>` : ''}
+      ${it.mirror_name ? `<div class="mono" style="color:var(--accent);">Mirror: ${esc(it.mirror_name)} (${esc(it.mirror_speed || '')})</div>` : ''}
+      ${it.error ? `<div class="mono" style="color:var(--red);">${esc(it.error)}</div>` : ''}
+    </div>`).join('');
 }
 
 setTimeout(waHideSplash, 1800);
